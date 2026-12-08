@@ -38,7 +38,7 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   plugin.addCommand({ id: 'new-token', name: 'New token in the studio', callback: () => plugin.openStudio() });
   plugin.addCommand({ id: 'open-panel', name: 'Open the token panel', callback: () => plugin.openPanel() });
   plugin.addCommand({ id: 'export-pack', name: 'Export a pack of frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
-  plugin.addCommand({ id: 'import-pack', name: 'Import a pack of frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, document.body) });
+  plugin.addCommand({ id: 'import-pack', name: 'Import a pack of frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });
   plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu, file) => {
     if (!(file instanceof obsidian.TFile)) return;
     if (parts.isPack(file.path)) menu.addItem((item) => item.setTitle('Add this pack to ATM').setIcon(ICON).onClick(async () => parts.openPack(plugin.app, plugin.store, await plugin.app.vault.adapter.read(file.path))));

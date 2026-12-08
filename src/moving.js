@@ -6,7 +6,7 @@
 /** A video element that has loaded enough of `bytes` to play. */
 function videoOf(bytes, type) {
   return new Promise((resolve, reject) => {
-    const video = document.createElement('video');
+    const video = activeDocument.createElement('video');
     video.muted = true;
     video.loop = true;
     video.playsInline = true;
@@ -31,7 +31,7 @@ function shownFrame(video) {
 async function firstFrame(bytes, type) {
   if (!type.startsWith('video/')) return createImageBitmap(new Blob([bytes], { type }));
   const video = await shownFrame(await videoOf(bytes, type));
-  const canvas = document.createElement('canvas');
+  const canvas = activeDocument.createElement('canvas');
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   canvas.getContext('2d').drawImage(video, 0, 0);
@@ -43,12 +43,12 @@ async function firstFrame(bytes, type) {
 function player(source) {
   const url = URL.createObjectURL(new Blob([source.bytes], { type: source.type }));
   if (!source.type.startsWith('video/')) {
-    const image = document.createElement('img');
+    const image = activeDocument.createElement('img');
     image.src = url;
     image.alt = '';
     return image;
   }
-  const video = document.createElement('video');
+  const video = activeDocument.createElement('video');
   video.muted = true;
   video.loop = true;
   video.autoplay = true;
@@ -63,7 +63,7 @@ const RECORD_SIDE = 512;
 const LONGEST = 12000;
 const KINDS = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 /**
  * Hands every frame of a moving picture to `show(picture, width, height)`, each for as long as it
@@ -120,7 +120,7 @@ async function record(studio) {
   const kind = KINDS.find((type) => MediaRecorder.isTypeSupported(type));
   if (!kind) throw new Error('This Obsidian cannot record WebM');
   const { width, height } = studio.pixels;
-  const art = document.createElement('canvas');
+  const art = activeDocument.createElement('canvas');
   art.width = width;
   art.height = height;
   const artContext = art.getContext('2d');
@@ -133,7 +133,7 @@ async function record(studio) {
     artContext.drawImage(picture, 0, 0, width, height);
     const made = await studio.compose(RECORD_SIDE, undefined, art);
     if (!out) {
-      out = document.createElement('canvas');
+      out = activeDocument.createElement('canvas');
       out.width = made.canvas.width;
       out.height = made.canvas.height;
       const stream = out.captureStream(0);
