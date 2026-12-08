@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import library from '../src/libraryModel.js';
-import recipes from '../src/recipe.js';
-import tokens from '../src/tokenModel.js';
+import library from '../../src/libraryModel.js';
+import recipes from '../../src/recipe.js';
+import tokens from '../../src/tokenModel.js';
 
 // Advanced Token Manager's frame library (tags, stars, search) and a token's recipe.
 

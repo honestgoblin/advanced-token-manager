@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import atlas from '../src/atlasFiles.js';
+import atlas from '../../src/atlasFiles.js';
 
 // ATM writes a studio token straight into Atlas' library files. Atlas' own reader is not at hand
 // here: the record is read back as plain JSON, in the form Atlas' record files have.

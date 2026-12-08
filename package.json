@@ -6,10 +6,13 @@
   "license": "AGPL-3.0-only",
   "scripts": {
     "build": "node build.mjs",
-    "test": "vitest run"
+    "test": "vitest run --project unit",
+    "test:browser": "vitest run --project browser"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.1",
+    "@vitest/browser-playwright": "5.1.1",
+    "playwright": "1.65.1"
   }
 }

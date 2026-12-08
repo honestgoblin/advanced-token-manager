@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import library from '../src/libraryModel.js';
-import packs from '../src/packModel.js';
+import library from '../../src/libraryModel.js';
+import packs from '../../src/packModel.js';
 
 // Advanced Token Manager's packs: frames and backdrops in one file to hand on.
 

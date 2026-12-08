@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import removal from '../src/backgroundRemoval.js';
-import frames from '../src/frameMeasure.js';
+import removal from '../../src/backgroundRemoval.js';
+import frames from '../../src/frameMeasure.js';
 
 // What Advanced Token Manager reads out of pictures: a plain background to take off,
 // and a frame's opening and greyness.

@@ -49,7 +49,7 @@ ATM works offline. It makes no network request, has no telemetry and needs no ac
 
 ## Build
 
-`npm install`, then `npm run build` writes `main.js` beside `manifest.json` and `styles.css`: the three files of a release. `npm test` runs the unit tests. The source is plain JavaScript in `src/`.
+`npm install`, then `npm run build` writes `main.js` beside `manifest.json` and `styles.css`: the three files of a release. `npm test` runs the unit tests. `npm run test:browser` uses the studio by its buttons and fields in a headless Chromium, on a stand-in for Obsidian; it needs `npx playwright install chromium` once. The source is plain JavaScript in `src/`.
 
 Pushing a tag builds a draft release on GitHub with the three files attached. The tag is the version in `manifest.json` exactly (`0.1.0`, not `v0.1.0`). `versions.json` names the oldest Obsidian each version runs on.
 

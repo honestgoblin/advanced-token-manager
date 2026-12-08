@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import shape from '../src/cutoutShape.js';
+import shape from '../../src/cutoutShape.js';
 
 // The visible area Advanced Token Manager lets a user draw over a cutout token's art.
 
