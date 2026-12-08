@@ -1,0 +1,63 @@
+/*
+ * ATM's side panel, docked in Obsidian's sidebar: the tokens made in the studio (`tokenList.js`)
+ * and the frame and backdrop libraries, with the way to share them as a pack (`packs.js`).
+ */
+const VIEW = 'atm-panel';
+const TABS = [['tokens', 'Tokens'], ['frame', 'Frames'], ['backdrop', 'Backdrops']];
+
+module.exports = (obsidian, parts) => {
+  const { ItemView } = obsidian;
+
+  return class Panel extends ItemView {
+    constructor(leaf, plugin) {
+      super(leaf);
+      this.plugin = plugin;
+      this.tab = 'tokens';
+      /** What the token list shows: kept here so that it survives a redraw. */
+      this.view = { text: '', tags: [], folder: '' };
+    }
+
+    getViewType() { return VIEW; }
+    getDisplayText() { return 'Advanced Token Manager'; }
+    getIcon() { return 'circle-user-round'; }
+
+    async onOpen() {
+      this.contentEl.addClass('atm-panel');
+      this.off = this.plugin.store.onChange(() => this.draw());
+      this.contentEl.addEventListener('dragover', (event) => event.preventDefault());
+      this.contentEl.addEventListener('drop', (event) => {
+        const file = event.dataTransfer && event.dataTransfer.files[0];
+        if (!file) return;
+        event.preventDefault();
+        if (parts.isPack(file.name)) file.text().then((text) => parts.openPack(this.app, this.plugin.store, text));
+        else this.plugin.openStudio({ file });
+      });
+      this.draw();
+    }
+
+    async onClose() {
+      if (this.off) this.off();
+    }
+
+    draw() {
+      const host = this.contentEl;
+      host.empty();
+      host.createEl('button', { text: 'New token', cls: 'mod-cta atm-panel__new', attr: { type: 'button' } }).addEventListener('click', () => this.plugin.openStudio());
+      const tabs = host.createDiv({ cls: 'atm-panel__tabs', attr: { role: 'tablist' } });
+      for (const [id, label] of TABS) {
+        const tab = tabs.createEl('button', { text: label, cls: `atm-chip${id === this.tab ? ' is-on' : ''}`, attr: { type: 'button', role: 'tab', 'aria-selected': String(id === this.tab) } });
+        tab.addEventListener('click', () => { this.tab = id; this.draw(); });
+      }
+      const body = host.createDiv({ cls: 'atm-panel__body' });
+      if (this.tab === 'tokens') parts.tokenList(this.app, this.plugin, body, this.view);
+      else {
+        parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
+        const share = host.createDiv({ cls: 'atm-panel__packs' });
+        share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
+        share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
+      }
+    }
+  };
+};
+
+module.exports.VIEW = VIEW;

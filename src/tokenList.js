@@ -1,0 +1,198 @@
+/*
+ * The panel's list of tokens: the ten used last and the folders to start with, a folder's tokens once
+ * it is opened, and a search by name, tag or folder that looks through everything below where it
+ * stands. A token's row opens it in the studio; its "…" files it in a folder or moves it to another
+ * of Atlas' collections, and Atlas' asset manager shows it there.
+ */
+const model = require('./tokenModel.js');
+const library = require('./libraryModel.js');
+
+const NEW_ONE = '\u0000new';
+const MOVING = /\.(webm|mp4)$/i;
+
+module.exports = (obsidian) => {
+  const { Modal, Menu, Notice, Setting } = obsidian;
+
+  /** Asks for a folder's name; `inside` is the folder it is made in. */
+  class FolderDialog extends Modal {
+    constructor(app, inside, done) {
+      super(app);
+      this.inside = inside;
+      this.done = done;
+      this.name = '';
+    }
+
+    onOpen() {
+      this.titleEl.setText(this.inside === '' ? 'New folder' : `New folder in ${this.inside}`);
+      new Setting(this.contentEl).setName('Name').addText((text) => text.onChange((value) => { this.name = value; }));
+      new Setting(this.contentEl).addButton((button) => button.setButtonText('Add folder').setCta().onClick(() => {
+        const path = model.folderOf(`${this.inside}/${this.name}`);
+        if (path === this.inside) { new Notice('ATM: give the folder a name.'); return; }
+        this.close();
+        this.done(path);
+      }));
+    }
+
+    onClose() { this.contentEl.empty(); }
+  }
+
+  /** Files one token: its folder in ATM, its collection in Atlas. */
+  class TokenDialog extends Modal {
+    constructor(app, plugin, recipe) {
+      super(app);
+      this.plugin = plugin;
+      this.recipe = recipe;
+      this.folder = recipe.folder;
+      this.collection = recipe.collection;
+      this.naming = false;
+      this.collections = [];
+    }
+
+    async onOpen() {
+      this.modalEl.addClass('atm-token-dialog');
+      this.titleEl.setText(this.recipe.name);
+      const { store } = this.plugin;
+      this.at = { collection: this.recipe.collection, folder: this.recipe.folder, ...(await store.placeOf(this.recipe)) };
+      this.collection = this.at.collection;
+      this.folder = this.at.folder;
+      this.collections = await store.collections();
+      this.draw();
+    }
+
+    draw() {
+      const host = this.contentEl;
+      const { store } = this.plugin;
+      host.empty();
+      new Setting(host).setName('Folder').setDesc('The token\'s folder here and in Atlas\' asset manager.').addDropdown((dropdown) => {
+        dropdown.addOption('', 'No folder');
+        for (const path of store.folders) dropdown.addOption(path, path);
+        dropdown.addOption(NEW_ONE, 'New folder…');
+        dropdown.setValue(this.naming ? NEW_ONE : this.folder).onChange((value) => { this.naming = value === NEW_ONE; this.folder = this.naming ? '' : value; this.draw(); });
+      });
+      if (this.naming) {
+        new Setting(host).setName('New folder\'s name').setDesc('A "/" makes a folder inside another: Monsters/Goblins.').addText((text) => text.setValue(this.folder).onChange((value) => { this.folder = model.folderOf(value); }));
+      }
+      new Setting(host).setName('Collection').setDesc('The collection in Atlas\' asset manager. Tokens already on maps stay as they are.').addDropdown((dropdown) => {
+        for (const name of this.collections) dropdown.addOption(name, name);
+        dropdown.setValue(this.collection).onChange((value) => { this.collection = value; });
+      });
+      new Setting(host)
+        .addButton((button) => button.setButtonText('Forget').setTooltip('Takes the token off this list. It stays in Atlas, and can no longer be edited here.').onClick(async () => { await store.forget(this.recipe.tokenId); this.close(); }))
+        .addButton((button) => button.setButtonText('Edit in the studio').onClick(() => { this.close(); this.plugin.openStudio({ recipe: this.recipe }); }))
+        .addButton((button) => button.setButtonText('Save').setCta().onClick(() => this.save()));
+    }
+
+    async save() {
+      const { store } = this.plugin;
+      const id = this.recipe.tokenId;
+      try {
+        if (this.collection !== this.at.collection || this.folder !== this.at.folder) await store.place(id, { collection: this.collection, folder: this.folder });
+        this.close();
+      } catch (error) {
+        console.error('[ATM] Could not move the token', error);
+        new Notice('ATM: the token could not be moved, see the console.');
+      }
+    }
+
+    onClose() { this.contentEl.empty(); }
+  }
+
+  /**
+   * Draws the tokens into `host`. `view` is kept by the caller across redraws: `{ text, tags, folder }`.
+   */
+  function tokenList(app, plugin, host, view) {
+    const { store } = plugin;
+    const recipes = Object.values(store.recipes);
+    if (recipes.length === 0) {
+      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one.', cls: 'atm-studio__hint' });
+      return;
+    }
+    const bar = host.createDiv({ cls: 'atm-library__bar' });
+    const search = bar.createEl('input', { attr: { type: 'search', placeholder: 'Search tokens', 'aria-label': 'Search tokens by name, tag or folder' } });
+    search.value = view.text;
+    const chips = host.createDiv({ cls: 'atm-library__tags' });
+    const body = host.createDiv({ cls: 'atm-tokens' });
+
+    const open = (folder) => { view.folder = folder; draw(); };
+
+    function row(list, recipe, where) {
+      const item = list.createDiv({ cls: 'atm-tokens__row' });
+      const edit = item.createEl('button', { cls: 'atm-panel__token', attr: { type: 'button', 'aria-label': `Edit ${recipe.name}` } });
+      const file = app.vault.getAbstractFileByPath(recipe.imagePath);
+      if (MOVING.test(recipe.imagePath)) edit.createDiv({ text: '▶', cls: 'atm-panel__moving' });
+      else edit.createEl('img', { attr: { src: `${app.vault.adapter.getResourcePath(recipe.imagePath)}&atm=${file && file.stat ? file.stat.mtime : 0}`, alt: '', loading: 'lazy' } });
+      const words = edit.createDiv();
+      words.createDiv({ text: recipe.name });
+      words.createDiv({ text: where(recipe), cls: 'atm-studio__state' });
+      edit.addEventListener('click', async () => { await store.touch(recipe.tokenId); plugin.openStudio({ recipe: store.recipes[recipe.tokenId] }); });
+      const organise = () => new TokenDialog(app, plugin, recipe).open();
+      item.createEl('button', { text: '…', cls: 'atm-tokens__more', attr: { type: 'button', 'aria-label': `Folder and collection of ${recipe.name}` } }).addEventListener('click', organise);
+      item.addEventListener('contextmenu', (event) => {
+        const menu = new Menu();
+        menu.addItem((entry) => entry.setTitle('Edit in the studio').setIcon('pencil').onClick(() => edit.click()));
+        menu.addItem((entry) => entry.setTitle('Folder and collection…').setIcon('folder').onClick(organise));
+        menu.showAtMouseEvent(event);
+      });
+    }
+
+    function rows(title, list, where, empty) {
+      if (list.length === 0 && !empty) return;
+      body.createEl('h4', { text: title, cls: 'atm-tokens__title' });
+      if (list.length === 0) { body.createEl('p', { text: empty, cls: 'atm-studio__hint' }); return; }
+      const box = body.createDiv({ cls: 'atm-panel__tokens' });
+      for (const recipe of list) row(box, recipe, where);
+    }
+
+    function folders() {
+      const list = model.childFolders(store.folders, recipes, view.folder);
+      body.createEl('h4', { text: 'Folders', cls: 'atm-tokens__title' });
+      const box = body.createDiv({ cls: 'atm-panel__tokens' });
+      for (const folder of list) {
+        const button = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-label': `Open folder ${folder.name}` } });
+        button.createSpan({ text: folder.name });
+        button.createSpan({ text: String(folder.count), cls: 'atm-studio__state' });
+        button.addEventListener('click', () => open(folder.path));
+      }
+      box.createEl('button', { text: '+ New folder', cls: 'atm-panel__token atm-tokens__add', attr: { type: 'button' } })
+        .addEventListener('click', () => new FolderDialog(app, view.folder, (path) => store.addFolder(path)).open());
+    }
+
+    function crumbs() {
+      const trail = body.createDiv({ cls: 'atm-tokens__crumbs' });
+      trail.createEl('button', { text: 'All tokens', cls: 'atm-chip', attr: { type: 'button' } }).addEventListener('click', () => open(''));
+      for (const path of model.withParents(view.folder)) {
+        trail.createSpan({ text: '›' });
+        const here = path === view.folder;
+        const crumb = trail.createEl('button', { text: path.slice(path.lastIndexOf('/') + 1), cls: `atm-chip${here ? ' is-on' : ''}`, attr: { type: 'button' } });
+        if (!here) crumb.addEventListener('click', () => open(path));
+      }
+    }
+
+    function draw() {
+      chips.empty();
+      for (const tag of library.allTags(recipes)) {
+        const on = view.tags.includes(tag);
+        chips.createEl('button', { text: tag, cls: `atm-chip${on ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(on) } })
+          .addEventListener('click', () => { view.tags = on ? view.tags.filter((other) => other !== tag) : [...view.tags, tag]; draw(); });
+      }
+      body.empty();
+      const searching = view.text.trim() !== '' || view.tags.length > 0;
+      const filed = (recipe) => [recipe.folder, recipe.collection].filter(Boolean).join(' · ');
+      if (view.folder !== '') crumbs();
+      if (searching) {
+        rows(view.folder === '' ? 'Found' : `Found in ${view.folder}`, model.tokensIn(recipes, view), filed, 'No token matches.');
+        return;
+      }
+      if (view.folder === '') rows('Recent', model.recent(recipes), filed);
+      folders();
+      const here = model.tokensIn(recipes, view);
+      if (view.folder === '') rows('Not in a folder', here, (recipe) => recipe.collection);
+      else rows('Tokens', here, (recipe) => recipe.collection, 'No token is filed here yet. Use a token\'s "…" to file it.');
+    }
+
+    search.addEventListener('input', () => { view.text = search.value; draw(); });
+    draw();
+  }
+
+  return { tokenList, TokenDialog, FolderDialog };
+};

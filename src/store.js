@@ -1,0 +1,297 @@
+/*
+ * What ATM keeps and where: the user's frames, backdrops and source pictures as files in the vault's
+ * `ATM` folder, their names, tags and stars and every token's recipe in the plugin's data, and the
+ * finished tokens in Atlas' own folders (`atlasFiles.js`). Files in the vault go through Obsidian's
+ * vault, not its adapter: Atlas takes a token in on the vault's `create` and `modify` events.
+ */
+const atlas = require('./atlasFiles.js');
+const library = require('./libraryModel.js');
+const { readRecipe } = require('./recipe.js');
+const tokens = require('./tokenModel.js');
+const BUILT_IN = require('./builtInFrames.js');
+
+const ROOT = 'ATM';
+const FOLDERS = { frame: `${ROOT}/frames`, backdrop: `${ROOT}/backdrops`, source: `${ROOT}/sources` };
+const LISTS = { frame: 'frames', backdrop: 'backdrops' };
+module.exports = (obsidian) => class Store {
+  constructor(plugin) {
+    this.plugin = plugin;
+    this.app = plugin.app;
+    this.frames = [];
+    this.backdrops = [];
+    this.recipes = {};
+    this.folders = [];
+    this.lastCollection = '';
+    this.listeners = new Set();
+    this.urls = new Map();
+  }
+
+  async load() {
+    const data = (await this.plugin.loadData()) || {};
+    const kept = library.readLibrary(data.frames, 'frame');
+    const builtIn = BUILT_IN.filter((frame) => !kept.some((entry) => entry.id === frame.id))
+      .map((frame) => library.readEntry({ ...frame, tint: true, builtIn: true, tags: [] }, 'frame'));
+    this.frames = [...builtIn, ...kept];
+    this.backdrops = library.readLibrary(data.backdrops, 'backdrop');
+    this.recipes = {};
+    for (const [id, value] of Object.entries(data.recipes || {})) {
+      const recipe = readRecipe(value);
+      if (recipe) this.recipes[id] = recipe;
+    }
+    this.folders = tokens.readFolders(data.folders);
+    this.lastCollection = typeof data.lastCollection === 'string' ? data.lastCollection : '';
+  }
+
+  /** Other keys in the plugin's data (an earlier version's cutouts) stay as they are. */
+  async save() {
+    const data = (await this.plugin.loadData()) || {};
+    await this.plugin.saveData({ ...data, frames: this.frames, backdrops: this.backdrops, recipes: this.recipes, folders: this.folders, lastCollection: this.lastCollection });
+    for (const listener of this.listeners) listener();
+  }
+
+  onChange(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  list(kind) {
+    return this[LISTS[kind]];
+  }
+
+  entry(kind, id) {
+    return this.list(kind).find((entry) => entry.id === id) || null;
+  }
+
+  pathOf(kind, entry) {
+    return entry.builtIn ? `${this.plugin.manifest.dir}/rings/${entry.file}` : `${FOLDERS[kind]}/${entry.file}`;
+  }
+
+  /** A frame ATM brings lies inside its code in a release, which is three files and no `rings` folder. */
+  carried(entry) {
+    return (entry.builtIn && this.plugin.builtInPictures && this.plugin.builtInPictures[entry.file]) || null;
+  }
+
+  urlOf(kind, entry) {
+    const carried = this.carried(entry);
+    if (!carried) return this.app.vault.adapter.getResourcePath(this.pathOf(kind, entry));
+    if (!this.urls.has(entry.file)) this.urls.set(entry.file, URL.createObjectURL(new Blob([carried], { type: 'image/webp' })));
+    return this.urls.get(entry.file);
+  }
+
+  async bytes(path) {
+    return this.app.vault.adapter.readBinary(path);
+  }
+
+  async bitmap(kind, entry) {
+    return createImageBitmap(new Blob([this.carried(entry) || await this.bytes(this.pathOf(kind, entry))]));
+  }
+
+  async ensureFolder(path) {
+    let at = '';
+    for (const part of path.split('/')) {
+      at = at === '' ? part : `${at}/${part}`;
+      if (!this.app.vault.getAbstractFileByPath(at) && !(await this.app.vault.adapter.exists(at))) await this.app.vault.createFolder(at);
+    }
+  }
+
+  /** Writes a file through the vault, over the one that is there. */
+  async write(path, data) {
+    await this.ensureFolder(path.slice(0, path.lastIndexOf('/')));
+    const file = this.app.vault.getAbstractFileByPath(path);
+    const text = typeof data === 'string';
+    if (file instanceof obsidian.TFile) return text ? this.app.vault.modify(file, data) : this.app.vault.modifyBinary(file, data);
+    return text ? this.app.vault.create(path, data) : this.app.vault.createBinary(path, data);
+  }
+
+  unique(name, extension) {
+    const safe = String(name).replace(/[^a-zA-Z0-9]/g, '_').slice(0, 40) || 'picture';
+    return `${safe}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${extension}`;
+  }
+
+  /** Adds a frame or a backdrop: the picture into the vault, its facts into the list. */
+  async add(kind, facts, data, extension) {
+    return (await this.addAll([{ kind, facts, data, extension }]))[0];
+  }
+
+  /** Adds several at once, as a pack brings them, and saves once. */
+  async addAll(items) {
+    const added = [];
+    for (const { kind, facts, data, extension } of items) {
+      const file = this.unique(facts.name, extension);
+      await this.write(`${FOLDERS[kind]}/${file}`, data);
+      const entry = library.readEntry({ ...facts, id: `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, file }, kind);
+      this[LISTS[kind]] = [...this.list(kind), entry];
+      added.push(entry);
+    }
+    await this.save();
+    return added;
+  }
+
+  async change(kind, id, changes) {
+    this[LISTS[kind]] = library.change(this.list(kind), id, changes).map((entry) => library.readEntry(entry, kind));
+    await this.save();
+  }
+
+  /** Takes an entry off the list and its picture to the trash. A frame ATM brought only leaves the list until ATM loads again. */
+  async remove(kind, id) {
+    const entry = this.entry(kind, id);
+    if (!entry) return;
+    this[LISTS[kind]] = library.without(this.list(kind), id);
+    await this.save();
+    const file = entry.builtIn ? null : this.app.vault.getAbstractFileByPath(this.pathOf(kind, entry));
+    if (file) await this.app.fileManager.trashFile(file);
+  }
+
+  /** A copy of the picture a token is made from, so that the token can be made again when the original is gone. */
+  async keepSource(name, data, extension) {
+    const path = `${FOLDERS.source}/${this.unique(name, extension)}`;
+    await this.write(path, data);
+    return path;
+  }
+
+  /** Atlas' collections: the folders it keeps them in. */
+  async collections() {
+    const adapter = this.app.vault.adapter;
+    if (!(await adapter.exists(atlas.COLLECTIONS_FOLDER))) return [];
+    const listed = await adapter.list(atlas.COLLECTIONS_FOLDER);
+    return listed.folders.map((folder) => folder.slice(folder.lastIndexOf('/') + 1)).filter((name) => !name.startsWith('.')).sort((a, b) => a.localeCompare(b));
+  }
+
+  /** Where a token's record lies now: the user may have moved the token to another collection in Atlas. */
+  async recordOf(id, expected) {
+    const adapter = this.app.vault.adapter;
+    for (const collection of [expected, ...(await this.collections())]) {
+      const path = collection ? atlas.recordPath(collection, id) : null;
+      if (path && (await adapter.exists(path))) return { path, collection, record: atlas.parse(await adapter.read(path)) };
+    }
+    return null;
+  }
+
+  /** Moves a file through the vault, which reports the move: Atlas follows a rename it is told of. */
+  async moveFile(from, to) {
+    if (from === to) return;
+    await this.ensureFolder(to.slice(0, to.lastIndexOf('/')));
+    const file = this.app.vault.getAbstractFileByPath(from);
+    if (file instanceof obsidian.TFile) await this.app.vault.rename(file, to);
+    else await this.app.vault.adapter.rename(from, to);
+  }
+
+  async keepRecipe(id, changes) {
+    if (!this.recipes[id]) return;
+    this.recipes = { ...this.recipes, [id]: { ...this.recipes[id], ...changes } };
+    await this.save();
+  }
+
+  /** Where a token is filed now, read from Atlas' files: the user may have moved it in Atlas since. */
+  async placeOf(recipe) {
+    const found = recipe.tokenId ? await this.recordOf(recipe.tokenId, recipe.collection) : null;
+    if (!found || !found.record) return {};
+    const imagePath = typeof found.record.imagePath === 'string' && found.record.imagePath !== '' ? found.record.imagePath : recipe.imagePath;
+    const inAtlas = atlas.folderOfArt(imagePath);
+    return { collection: found.collection, imagePath, folder: inAtlas === '' && imagePath === recipe.imagePath ? recipe.folder : inAtlas };
+  }
+
+  /**
+   * Files a token made here: in another of Atlas' collections, which moves its record file, in
+   * another folder, which moves its art (`atlasFiles.js` `artIn`), or both. The record is written
+   * last and names the art's new place. Tokens of it on maps follow through Atlas.
+   */
+  async place(id, where) {
+    const recipe = this.recipes[id];
+    const found = recipe ? await this.recordOf(id, recipe.collection) : null;
+    if (!found || !found.record) throw new Error(`No record for token ${id}`);
+    const collection = where.collection || found.collection;
+    const folder = tokens.folderOf(where.folder === undefined ? recipe.folder : where.folder);
+    const from = found.record.imagePath || recipe.imagePath;
+    const imagePath = this.artPlace(from, collection, folder);
+    await this.moveFile(from, imagePath);
+    const path = atlas.recordPath(collection, id);
+    await this.moveFile(found.path, path);
+    if (imagePath !== from || path !== found.path) await this.write(path, atlas.serialize({ ...found.record, collection, imagePath, modifiedAt: Date.now() }));
+    this.folders = tokens.withFolder(this.folders, folder);
+    await this.keepRecipe(id, { collection, folder, imagePath });
+  }
+
+  /** Where art that lies at `from` belongs for a collection and folder. Art among Atlas' assets stays there while its token is in no folder. */
+  artPlace(from, collection, folder) {
+    return folder === '' && atlas.folderOfArt(from) === '' ? from : atlas.artIn(collection, folder, atlas.fileNameOf(from));
+  }
+
+  /**
+   * Brings every token's recipe and Atlas' files into line when ATM starts. A token Atlas moved while
+   * ATM did not see it takes Atlas' place; a token filed in a folder here whose art is not in that
+   * folder yet (filed before folders reached Atlas) has its art moved there.
+   */
+  async reconcile() {
+    for (const recipe of Object.values(this.recipes)) {
+      try {
+        const found = await this.recordOf(recipe.tokenId, recipe.collection);
+        const imagePath = found && found.record ? found.record.imagePath : null;
+        if (!imagePath) continue;
+        const inAtlas = atlas.folderOfArt(imagePath);
+        if (imagePath !== recipe.imagePath || found.collection !== recipe.collection) await this.keepRecipe(recipe.tokenId, { imagePath, collection: found.collection, folder: imagePath !== recipe.imagePath ? inAtlas : recipe.folder });
+        else if (recipe.folder !== inAtlas) await this.place(recipe.tokenId, {});
+      } catch (error) {
+        console.error(`[ATM] Could not line up the token ${recipe.name}`, error);
+      }
+    }
+  }
+
+  /** Follows a file the vault reports as moved: the user moved a token's art to another folder in Atlas, or renamed a folder. */
+  async followRename(from, to) {
+    const recipe = Object.values(this.recipes).find((other) => other.imagePath === from);
+    if (!recipe) return;
+    const inAtlas = atlas.folderOfArt(to);
+    await this.keepRecipe(recipe.tokenId, { imagePath: to, folder: inAtlas, collection: inAtlas === '' ? recipe.collection : atlas.collectionOfPath(to) });
+    if (inAtlas !== '' && !this.folders.includes(inAtlas)) await this.addFolder(inAtlas);
+  }
+
+  async addFolder(path) {
+    this.folders = tokens.withFolder(this.folders, path);
+    await this.save();
+  }
+
+  /** Marks a token as used now: the panel lists the tokens used last first. */
+  async touch(id) {
+    await this.keepRecipe(id, { usedAt: Date.now() });
+  }
+
+  /**
+   * Writes a token into Atlas' library: its picture, then its record, which is what Atlas takes in.
+   * A token made before keeps its id and, where the picture's kind is the same, its picture's path, so
+   * that the tokens of it already on maps show the new picture. A token whose recipe names another
+   * collection or folder than the one its files lie in is moved there. Answers the recipe as kept.
+   */
+  async saveToken(recipe, data, extension) {
+    const now = Date.now();
+    const found = recipe.tokenId ? await this.recordOf(recipe.tokenId, recipe.collection) : null;
+    const id = recipe.tokenId || atlas.newTokenId(now, Math.random());
+    const folder = tokens.folderOf(recipe.folder);
+    const current = found && found.record && found.record.imagePath ? found.record.imagePath : recipe.imagePath;
+    const sameKind = Boolean(current) && current.endsWith(`.${extension}`);
+    const imagePath = sameKind ? this.artPlace(current, recipe.collection, folder) : atlas.artIn(recipe.collection, folder, atlas.artName(recipe.name || 'token', extension, now, Math.random()));
+    if (sameKind) await this.moveFile(current, imagePath);
+    await this.write(imagePath, data);
+    const token = { id, name: recipe.name, tags: recipe.tags, collection: recipe.collection, imagePath, size: recipe.size, playerCharacter: recipe.playerCharacter, createdAt: recipe.createdAt };
+    const record = found && found.record ? atlas.editedRecord(found.record, token, now) : atlas.tokenRecord(token, now);
+    const path = atlas.recordPath(recipe.collection, id);
+    if (found) await this.moveFile(found.path, path);
+    await this.write(path, atlas.serialize(record));
+    const kept = { ...recipe, folder, tokenId: id, imagePath, collection: record.collection, createdAt: record.createdAt, usedAt: now };
+    this.recipes = { ...this.recipes, [id]: kept };
+    this.folders = tokens.withFolder(this.folders, kept.folder);
+    this.lastCollection = record.collection;
+    await this.save();
+    return kept;
+  }
+
+  /** Forgets a token's recipe. The token stays in Atlas; it can no longer be edited here. */
+  async forget(id) {
+    const { [id]: _gone, ...rest } = this.recipes;
+    this.recipes = rest;
+    await this.save();
+  }
+};
+
+module.exports.FOLDERS = FOLDERS;
+module.exports.BUILT_IN = BUILT_IN;

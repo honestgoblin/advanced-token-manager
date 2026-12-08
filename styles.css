@@ -1,0 +1,536 @@
+/* Advanced Token Manager. Obsidian's variables only, so it follows the theme. */
+
+.atm-cutout-modal {
+  width: min(880px, 92vw);
+}
+
+.atm-cutout__panes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-4);
+  align-items: flex-start;
+}
+
+/* Room around the art for the corners that sit on its edge. */
+.atm-cutout__stage {
+  flex: 3 1 340px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.atm-cutout__well {
+  position: relative;
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  background: repeating-conic-gradient(var(--background-modifier-border) 0% 25%, var(--background-primary) 0% 50%) 0 0 / 20px 20px;
+}
+
+.atm-cutout__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.atm-cutout__outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.atm-cutout__outline * {
+  vector-effect: non-scaling-stroke;
+}
+
+.atm-cutout__disc {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 5;
+  pointer-events: none;
+}
+
+.atm-cutout__area {
+  fill: var(--interactive-accent);
+  fill-opacity: 0.22;
+  stroke: none;
+  cursor: move;
+}
+
+/* The outline's wide, unseen twin: what a press on the outline lands on. */
+.atm-cutout__sides {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+  cursor: copy;
+}
+
+.atm-cutout__line {
+  fill: none;
+  stroke: var(--interactive-accent);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.atm-cutout__well .atm-cutout__handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--interactive-accent);
+  border-radius: 50%;
+  background: var(--text-on-accent);
+  box-shadow: var(--shadow-s);
+  cursor: grab;
+}
+
+.atm-cutout__well .atm-cutout__handle:hover,
+.atm-cutout__well .atm-cutout__handle:focus-visible {
+  background: var(--interactive-accent);
+  border-color: var(--text-on-accent);
+}
+
+.atm-cutout__well .atm-cutout__handle:active {
+  cursor: grabbing;
+}
+
+.atm-cutout__result {
+  flex: 2 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.atm-cutout__label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.atm-cutout__shown {
+  aspect-ratio: 1;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.atm-cutout__shown canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.atm-cutout__hint {
+  margin: var(--size-4-3) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.atm-cutout__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.atm-cutout__gap {
+  flex: 1;
+}
+
+/* The token studio, its libraries and the side panel. */
+
+.atm-hidden {
+  display: none;
+}
+
+.modal.atm-studio {
+  width: min(1100px, 94vw);
+  max-width: none;
+}
+
+.atm-studio__layout {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 340px;
+  gap: var(--size-4-4);
+  min-height: 460px;
+}
+
+.atm-studio__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+}
+
+.atm-studio__step {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  padding: var(--size-4-2);
+  text-align: left;
+  background: transparent;
+  box-shadow: none;
+}
+
+.atm-studio__step.is-current {
+  background: var(--background-modifier-hover);
+}
+
+.atm-studio__number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-studio__step.is-current .atm-studio__number {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.atm-studio__state,
+.atm-studio__hint,
+.atm-studio__note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-studio__body {
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: var(--size-4-2);
+}
+
+.atm-studio__body h3 {
+  margin-top: 0;
+}
+
+.atm-studio__drop {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-6) var(--size-4-4);
+  border: 2px dashed var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  box-shadow: none;
+  text-align: center;
+}
+
+.atm-studio__drop.is-over {
+  border-color: var(--interactive-accent);
+}
+
+.atm-studio__shown {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: repeating-conic-gradient(var(--background-modifier-border) 0% 25%, var(--background-primary) 0% 50%) 0 0 / 20px 20px;
+}
+
+.atm-studio__shown.is-empty {
+  padding: var(--size-4-4);
+  color: var(--text-muted);
+  text-align: center;
+  background: var(--background-secondary);
+}
+
+.atm-studio__shown.is-movable {
+  cursor: grab;
+}
+
+.atm-studio__shown canvas,
+.atm-studio__shown img,
+.atm-studio__shown video {
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.atm-studio__note {
+  margin-top: var(--size-4-2);
+}
+
+.atm-studio__foot {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-4);
+}
+
+.atm-studio__gap {
+  flex: 1;
+}
+
+.atm-library__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  align-items: center;
+}
+
+.atm-library__bar input {
+  flex: 1 1 120px;
+}
+
+.atm-library__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin: var(--size-4-2) 0;
+}
+
+.atm-chip {
+  height: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-chip.is-on {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.atm-library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--size-4-2);
+}
+
+.atm-library__empty {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-tile {
+  border: 2px solid transparent;
+  border-radius: var(--radius-m);
+}
+
+.atm-tile.is-picked {
+  border-color: var(--interactive-accent);
+}
+
+.atm-tile__face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: var(--size-2-2);
+  background: var(--background-secondary);
+  box-shadow: none;
+}
+
+.atm-tile__face img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.atm-tile__face--none {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: normal;
+}
+
+.atm-tile__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  padding: 2px var(--size-2-2);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-tile__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atm-tile__star {
+  height: auto;
+  padding: 0 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+}
+
+.atm-entry__shown {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  margin: 0 auto var(--size-4-4);
+  background: repeating-conic-gradient(var(--background-modifier-border) 0% 25%, var(--background-primary) 0% 50%) 0 0 / 20px 20px;
+}
+
+.atm-entry__shown:empty {
+  display: none;
+}
+
+.atm-entry__shown img {
+  display: block;
+  width: 100%;
+}
+
+.atm-entry__opening {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px dashed var(--interactive-accent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.atm-panel__new {
+  width: 100%;
+}
+
+.atm-panel__tabs {
+  display: flex;
+  gap: var(--size-2-2);
+  margin: var(--size-4-3) 0;
+}
+
+.atm-panel__tokens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+}
+
+.atm-panel__token {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  padding: var(--size-2-2) var(--size-4-2);
+  text-align: left;
+  background: transparent;
+  box-shadow: none;
+}
+
+.atm-panel__token:hover {
+  background: var(--background-modifier-hover);
+}
+
+.atm-panel__token img,
+.atm-panel__moving {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.atm-tokens__title {
+  margin: var(--size-4-3) 0 var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.atm-tokens__row {
+  display: flex;
+  align-items: center;
+}
+
+.atm-tokens__row .atm-panel__token {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.atm-tokens__more {
+  flex: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.atm-tokens__folder {
+  justify-content: space-between;
+}
+
+.atm-tokens__add {
+  color: var(--text-muted);
+}
+
+.atm-tokens__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  align-items: center;
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .atm-studio__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .atm-studio__steps {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.atm-panel__packs,
+.atm-pack__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  align-items: center;
+  margin-top: var(--size-4-3);
+}
+
+.atm-pack__foot {
+  justify-content: space-between;
+}
+
+.atm-pack__lead,
+.atm-pack__count {
+  color: var(--text-muted);
+}
+
+.atm-pack__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-2-2) var(--size-4-3);
+}
+
+.atm-pack__facts dt {
+  color: var(--text-muted);
+}
+
+.atm-pack__facts dd {
+  margin: 0;
+}
+
+.atm-pack .atm-tile.is-there {
+  opacity: 0.45;
+}

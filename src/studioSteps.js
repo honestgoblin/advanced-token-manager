@@ -1,0 +1,173 @@
+/*
+ * The studio's steps: what each offers and how it reads when the user looks down the list.
+ * Each step is `{ id, label, state(), draw(host) }`; `studio` is the window they belong to.
+ */
+const { isPlain, MIN_ZOOM, MAX_ZOOM } = require('./recipe.js');
+const atlas = require('./atlasFiles.js');
+const library = require('./libraryModel.js');
+const { folderOf } = require('./tokenModel.js');
+
+/** Atlas' token sizes, as the size multiplier a record stores. */
+const SIZES = [['0.75', 'Tiny'], ['0.875', 'Small'], ['1', 'Medium'], ['1.5', 'Large'], ['2', 'Huge'], ['2.5', 'Gargantuan']];
+const PICTURES = 'image/png,image/jpeg,image/webp,image/gif,video/webm,video/mp4';
+const PICTURE_FILE = /\.(png|jpe?g|webp|gif|webm|mp4)$/i;
+const NEW_ONE = '\u0000new';
+const DEFAULT_TOLERANCE = 24;
+const DEFAULT_COLOR = '#3b4a5a';
+const SMALL_FRAME = 0.999;
+
+/** What the studio says under the token. */
+function noteFor(studio) {
+  if (studio.facts.moving && isPlain(studio.recipe)) return 'A moving picture is kept as it is and plays on the map.';
+  if (studio.whole) return 'No frame and no backdrop: the token is the whole picture.';
+  const words = ['Pull the token to move the art, scroll to zoom.'];
+  if (studio.facts.moving) words.push('This shows the first frame. The moving token is recorded as a looping video when you create it, which takes as long as the loop runs.');
+  if (studio.frameShare < SMALL_FRAME) words.push(`The cutout reaches past the frame, so the frame is drawn at ${Math.round(studio.frameShare * 100)}% of the token's square.`);
+  return words.join(' ');
+}
+
+function steps(obsidian, parts, studio) {
+  const { Setting, FuzzySuggestModal, Notice } = obsidian;
+
+  class VaultPicture extends FuzzySuggestModal {
+    getItems() { return this.app.vault.getFiles().filter((file) => PICTURE_FILE.test(file.path) && !file.path.startsWith('ATM/sources/')); }
+    getItemText(file) { return file.path; }
+    onChooseItem(file) { take(() => studio.takePath(file.path)); }
+  }
+
+  /** Reads a newly chosen picture and draws the step again; a file that is no picture is said so. */
+  async function take(read) {
+    try {
+      await read();
+    } catch (error) {
+      console.error('[ATM] Could not read the picture', error);
+      new Notice('ATM: that file could not be read as a picture.');
+    }
+    studio.go(studio.step);
+  }
+
+  function heading(host, title, text) {
+    host.createEl('h3', { text: title });
+    if (text) host.createEl('p', { text, cls: 'atm-studio__hint' });
+  }
+
+  function picture(host) {
+    heading(host, 'Picture', studio.editing ? 'The picture this token was made from. Choose another to replace it.' : 'A portrait or any image: PNG, JPG or WebP, or a moving GIF, WebM or MP4.');
+    const drop = host.createEl('button', { cls: 'atm-studio__drop', attr: { type: 'button' } });
+    drop.createDiv({ text: studio.source ? studio.source.name.slice(studio.source.name.lastIndexOf('/') + 1) : 'Drop a picture here' });
+    drop.createDiv({ text: studio.source ? 'Drop or click to choose another' : 'or click to choose a file', cls: 'atm-studio__state' });
+    const input = host.createEl('input', { attr: { type: 'file', accept: PICTURES }, cls: 'atm-hidden' });
+    drop.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { if (input.files && input.files[0]) take(() => studio.takeFile(input.files[0])); });
+    drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.addClass('is-over'); });
+    drop.addEventListener('dragleave', () => drop.removeClass('is-over'));
+    drop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.removeClass('is-over');
+      const file = event.dataTransfer && event.dataTransfer.files[0];
+      if (file) take(() => studio.takeFile(file));
+    });
+    new Setting(host).setName('From the vault').setDesc('A picture that is already in this vault.').addButton((button) => button.setButtonText('Choose from vault').onClick(() => new VaultPicture(studio.app).open()));
+    if (!studio.art) return;
+    new Setting(host).setName('Zoom').setDesc(studio.whole ? 'Used once the token has a frame or a backdrop.' : 'How large the art is inside the frame.')
+      .addSlider((slider) => slider.setLimits(MIN_ZOOM, MAX_ZOOM, 0.01).setValue(studio.recipe.art.zoom).setDisabled(studio.whole).onChange((zoom) => studio.set({ art: { ...studio.recipe.art, zoom } })))
+      .addExtraButton((button) => button.setIcon('reset').setTooltip('Centre the art again').onClick(() => { studio.set({ art: { zoom: 1, x: 0, y: 0 } }); studio.go(studio.step); }));
+  }
+
+  function background(host) {
+    heading(host, 'Background', 'Optional. Take a plain background off the picture, and put a backdrop behind see-through art.');
+    const removing = studio.recipe.removeBackground;
+    if (studio.facts.plain || removing) {
+      new Setting(host).setName('Remove the background').setDesc('This picture has a plain background: white, one colour or an even gradient.')
+        .addToggle((toggle) => toggle.setValue(Boolean(removing)).onChange((on) => { studio.set({ removeBackground: on ? { tolerance: DEFAULT_TOLERANCE, enclosed: false } : null }); studio.go(studio.step); }));
+      if (removing) {
+        new Setting(host).setName('How much to take').setDesc('Higher takes more of the pale edge, and may eat into pale parts of the figure.')
+          .addSlider((slider) => slider.setLimits(4, 80, 1).setValue(removing.tolerance).setDynamicTooltip().onChange((tolerance) => studio.set({ removeBackground: { ...studio.recipe.removeBackground, tolerance } })));
+        new Setting(host).setName('Closed-in patches too').setDesc('Also clears background the figure closes in, between an arm and the body. May take pale parts of the figure with it.')
+          .addToggle((toggle) => toggle.setValue(removing.enclosed === true).onChange((enclosed) => studio.set({ removeBackground: { ...studio.recipe.removeBackground, enclosed } })));
+      }
+    } else if (!studio.facts.transparent) {
+      host.createEl('p', { text: 'This picture has no see-through areas and no plain background to take off, so a backdrop would not show behind it.', cls: 'atm-studio__hint' });
+    }
+    const backdrop = studio.recipe.backdrop;
+    new Setting(host).setName('Colour backdrop').setDesc('One colour behind the art.')
+      .addToggle((toggle) => toggle.setValue(Boolean(backdrop && backdrop.kind === 'color')).onChange((on) => { studio.set({ backdrop: on ? { kind: 'color', color: DEFAULT_COLOR } : null }); studio.go(studio.step); }))
+      .addColorPicker((picker) => picker.setValue(backdrop && backdrop.kind === 'color' ? backdrop.color : DEFAULT_COLOR).setDisabled(!(backdrop && backdrop.kind === 'color')).onChange((color) => studio.set({ backdrop: { kind: 'color', color } })));
+    host.createEl('h4', { text: 'Backdrop pictures' });
+    parts.libraryGrid(studio.app, studio.store, host.createDiv(), {
+      kind: 'backdrop',
+      picked: () => (studio.recipe.backdrop && studio.recipe.backdrop.kind === 'image' ? studio.recipe.backdrop.id : studio.recipe.backdrop ? undefined : null),
+      pick: (id) => { studio.set({ backdrop: id ? { kind: 'image', id } : null }); studio.go(studio.step); },
+    });
+  }
+
+  function frame(host) {
+    heading(host, 'Frame', 'Optional. The ring or border around the token.');
+    const chosen = studio.recipe.frame ? studio.store.entry('frame', studio.recipe.frame.id) : null;
+    if (chosen && chosen.tint) {
+      const color = studio.recipe.frame.color;
+      new Setting(host).setName('Frame colour').setDesc('This frame is grey and takes a colour.')
+        .addToggle((toggle) => toggle.setValue(Boolean(color)).onChange((on) => { studio.set({ frame: on ? { id: chosen.id, color: '#c9a227' } : { id: chosen.id } }); studio.go(studio.step); }))
+        .addColorPicker((picker) => picker.setValue(color || '#c9a227').setDisabled(!color).onChange((value) => studio.set({ frame: { id: chosen.id, color: value } })));
+    }
+    parts.libraryGrid(studio.app, studio.store, host.createDiv(), {
+      kind: 'frame',
+      picked: () => (studio.recipe.frame ? studio.recipe.frame.id : null),
+      pick: (id) => { studio.set({ frame: id ? { id } : null }); studio.go(studio.step); },
+    });
+  }
+
+  function cutout(host) {
+    heading(host, 'Cutout', 'Optional. Let part of the art show over the frame: a head, a weapon, a wing. Skip this and the token stays inside its frame.');
+    if (studio.whole) { host.createEl('p', { text: 'A cutout needs a frame or a backdrop to rise over. Choose one first.', cls: 'atm-studio__hint' }); return; }
+    const has = Boolean(studio.recipe.cutout);
+    const row = new Setting(host).setName(has ? 'This token has a cutout' : 'No cutout').setDesc(has ? 'The area you drew shows over the frame.' : 'Draw the area of the art that should show over the frame.');
+    row.addButton((button) => button.setCta().setButtonText(has ? 'Change the cutout' : 'Draw a cutout').onClick(() => studio.drawCutout()));
+    if (has) row.addButton((button) => button.setButtonText('Remove').onClick(() => { studio.set({ cutout: null }); studio.go(studio.step); }));
+    host.createEl('p', { text: 'Atlas draws a token inside its square. What rises over the frame needs room in that square, so the frame of a cutout token is drawn a little smaller than a token without one.', cls: 'atm-studio__hint' });
+  }
+
+  function finish(host) {
+    heading(host, 'Finish', studio.editing ? 'Saving draws the token again; tokens of it already on maps show the new picture.' : 'The token goes into Atlas\' asset manager, in the collection you choose.');
+    const { recipe } = studio;
+    new Setting(host).setName('Name').addText((text) => text.setValue(recipe.name).onChange((name) => { studio.recipe.name = name; }));
+    new Setting(host).setName('Size').addDropdown((dropdown) => {
+      for (const [value, label] of SIZES) dropdown.addOption(value, label);
+      dropdown.setValue(String(SIZES.some(([value]) => Number(value) === recipe.size) ? recipe.size : 1)).onChange((value) => { studio.recipe.size = Number(value); });
+    });
+    new Setting(host).setName('Tags').setDesc('Atlas\' tags for the token, with commas between them.').addText((text) => text.setValue(recipe.tags.join(', ')).onChange((value) => { studio.recipe.tags = library.tagsOf(value); }));
+    const known = studio.collections.includes(recipe.collection);
+    const collection = new Setting(host).setName(studio.editing ? 'Collection' : 'Add to collection');
+    if (studio.editing) collection.setDesc('Choosing another moves the token there in Atlas\' asset manager.');
+    collection.addDropdown((dropdown) => {
+      for (const name of studio.collections) dropdown.addOption(name, name);
+      dropdown.addOption(NEW_ONE, 'New collection…');
+      dropdown.setValue(known ? recipe.collection : NEW_ONE).onChange((value) => { studio.recipe.collection = value === NEW_ONE ? '' : value; studio.go(studio.step); });
+    });
+    if (!known) {
+      new Setting(host).setName('New collection\'s name').addText((text) => text.setValue(recipe.collection).onChange((value) => { studio.recipe.collection = atlas.collectionName(value) || ''; }));
+    }
+    const { folders } = studio.store;
+    const filed = !studio.namingFolder && (recipe.folder === '' || folders.includes(recipe.folder));
+    new Setting(host).setName('Folder').setDesc('The token\'s folder here and in Atlas\' asset manager.').addDropdown((dropdown) => {
+      dropdown.addOption('', 'No folder');
+      for (const path of folders) dropdown.addOption(path, path);
+      dropdown.addOption(NEW_ONE, 'New folder…');
+      dropdown.setValue(filed ? recipe.folder : NEW_ONE).onChange((value) => { studio.namingFolder = value === NEW_ONE; studio.recipe.folder = value === NEW_ONE ? '' : value; studio.go(studio.step); });
+    });
+    if (!filed) {
+      new Setting(host).setName('New folder\'s name').setDesc('A "/" makes a folder inside another: Monsters/Goblins.').addText((text) => text.setValue(recipe.folder).onChange((value) => { studio.recipe.folder = folderOf(value); }));
+    }
+    new Setting(host).setName('Make player character').setDesc('Puts the token on the Players tab of Atlas\' asset manager.').addToggle((toggle) => toggle.setValue(recipe.playerCharacter).onChange((on) => { studio.recipe.playerCharacter = on; }));
+  }
+
+  return [
+    { id: 'picture', label: 'Picture', draw: picture, state: () => (studio.art ? 'Chosen' : 'Choose one') },
+    { id: 'background', label: 'Background', draw: background, state: () => [studio.recipe.removeBackground ? 'Removed' : null, studio.recipe.backdrop ? 'Backdrop' : null].filter(Boolean).join(', ') || 'None' },
+    { id: 'frame', label: 'Frame', draw: frame, state: () => { const entry = studio.recipe.frame ? studio.store.entry('frame', studio.recipe.frame.id) : null; return entry ? entry.name : 'None'; } },
+    { id: 'cutout', label: 'Cutout', draw: cutout, state: () => (studio.recipe.cutout ? 'Drawn' : 'Skipped') },
+    { id: 'finish', label: 'Finish', draw: finish, state: () => studio.recipe.collection || '' },
+  ];
+}
+
+module.exports = { steps, noteFor, SIZES };

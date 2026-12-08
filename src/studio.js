@@ -1,0 +1,289 @@
+/*
+ * The token studio: one window that takes a picture through background, frame and cutout to a token
+ * in an Atlas collection. Steps on the left, the step's choices in the middle, the token as it will
+ * look on the right. Every step but the first and the last can be skipped.
+ *
+ * This file holds the window, what it knows about the token being made, and the making. The steps'
+ * own controls are in `studioSteps.js`.
+ */
+const { newRecipe, readRecipe, isPlain, STAGE } = require('./recipe.js');
+const removal = require('./backgroundRemoval.js');
+const { defaultShape } = require('./cutoutShape.js');
+const compose = require('./compose.js');
+
+/** The source picture is worked on at no more than this width: wider gains nothing in a token. */
+const WORK_SIDE = 2048;
+const PREVIEW_SIDE = 560;
+const MOVING = { gif: 'image/gif', webm: 'video/webm', mp4: 'video/mp4' };
+const STILL = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+
+function extensionOf(name) {
+  const extension = String(name).slice(String(name).lastIndexOf('.') + 1).toLowerCase();
+  return extension === 'jpeg' ? 'jpg' : extension;
+}
+
+module.exports = (obsidian, parts) => {
+  const { Modal, Notice } = obsidian;
+
+  return class Studio extends Modal {
+    /** `start` is `{ recipe }` to change a token made before, `{ file }` or `{ path }` to begin with a picture, or nothing. */
+    constructor(app, store, start) {
+      super(app);
+      this.store = store;
+      this.start = start || {};
+      this.recipe = this.start.recipe ? readRecipe(this.start.recipe) : newRecipe();
+      this.editing = Boolean(this.recipe.tokenId);
+      /** The source picture as chosen: its bytes and kind, and whether it still has to be copied into the vault. */
+      this.source = null;
+      this.facts = { plain: false, transparent: false, moving: false };
+      this.original = null;
+      this.art = null;
+      this.pictures = new Map();
+      this.collections = [];
+      this.step = 0;
+      this.drawn = 0;
+      this.frameShare = 1;
+      this.side = 1;
+      this.steps = parts.steps(obsidian, parts, this);
+    }
+
+    async onOpen() {
+      this.modalEl.addClass('atm-studio');
+      this.titleEl.setText(this.editing ? `Edit token: ${this.recipe.name}` : 'New token');
+      const layout = this.contentEl.createDiv({ cls: 'atm-studio__layout' });
+      this.nav = layout.createEl('nav', { cls: 'atm-studio__steps', attr: { 'aria-label': 'Steps' } });
+      this.body = layout.createDiv({ cls: 'atm-studio__body' });
+      const side = layout.createDiv({ cls: 'atm-studio__side' });
+      this.shown = side.createDiv({ cls: 'atm-studio__shown' });
+      this.note = side.createDiv({ cls: 'atm-studio__note' });
+      const foot = this.contentEl.createDiv({ cls: 'atm-studio__foot' });
+      foot.createEl('button', { text: 'Cancel', attr: { type: 'button' } }).addEventListener('click', () => this.close());
+      foot.createSpan({ cls: 'atm-studio__gap' });
+      this.back = foot.createEl('button', { text: 'Back', attr: { type: 'button' } });
+      this.next = foot.createEl('button', { text: 'Next', cls: 'mod-cta', attr: { type: 'button' } });
+      this.back.addEventListener('click', () => this.go(this.step - 1));
+      this.next.addEventListener('click', () => (this.step === this.steps.length - 1 ? this.create() : this.go(this.step + 1)));
+      this.shown.addEventListener('pointerdown', (event) => this.press(event));
+      this.shown.addEventListener('pointermove', (event) => this.drag(event));
+      this.shown.addEventListener('pointerup', () => { this.pull = null; });
+      this.shown.addEventListener('wheel', (event) => this.wheel(event), { passive: false });
+      this.off = this.store.onChange(() => this.go(this.step));
+
+      try {
+        this.collections = await this.store.collections();
+        if (this.recipe.collection === '') this.recipe.collection = this.collections.includes(this.store.lastCollection) ? this.store.lastCollection : this.collections[0] || 'Default';
+        if (this.editing) {
+          // The token may have been moved in Atlas since: its collection and folder are read from Atlas' files
+          Object.assign(this.recipe, await this.store.placeOf(this.recipe));
+        }
+        if (this.editing) await this.takeBytes(await this.store.bytes(this.recipe.source), this.recipe.source, false);
+        else if (this.start.file) await this.takeFile(this.start.file);
+        else if (this.start.path) await this.takePath(this.start.path);
+      } catch (error) {
+        console.error('[ATM] Could not open the picture', error);
+        new Notice('ATM: the picture could not be opened, see the console.');
+      }
+      this.go(0);
+    }
+
+    onClose() {
+      this.drawn++;
+      if (this.off) this.off();
+      if (this.original && this.original.close) this.original.close();
+      for (const picture of this.pictures.values()) if (picture.close) picture.close();
+      this.contentEl.empty();
+    }
+
+    async takeFile(file) {
+      await this.takeBytes(await file.arrayBuffer(), file.name, true);
+    }
+
+    async takePath(path) {
+      await this.takeBytes(await this.store.bytes(path), path.slice(path.lastIndexOf('/') + 1), true);
+    }
+
+    /** Reads the source picture and what it is: moving, see-through, or on a background that can come off. */
+    async takeBytes(bytes, name, isNew) {
+      const extension = extensionOf(name);
+      const type = MOVING[extension] || STILL[extension];
+      if (!type) throw new Error(`Not a picture ATM reads: ${name}`);
+      const moving = Boolean(MOVING[extension]);
+      const original = moving ? await parts.firstFrame(bytes, type) : await createImageBitmap(new Blob([bytes], { type }));
+      if (this.original && this.original.close) this.original.close();
+      const scale = Math.min(1, WORK_SIDE / Math.max(original.width, original.height));
+      const pixels = compose.pixelsOf(original, Math.round(original.width * scale), Math.round(original.height * scale));
+      this.original = original;
+      this.pixels = pixels;
+      this.source = { bytes, extension, name, isNew, type };
+      this.facts = { moving, transparent: removal.hasTransparency(pixels.data), plain: !moving && removal.looksPlain(pixels.data, pixels.width, pixels.height) };
+      if (isNew) {
+        const kept = { name: this.recipe.name, tags: this.recipe.tags, size: this.recipe.size, playerCharacter: this.recipe.playerCharacter, collection: this.recipe.collection, folder: this.recipe.folder };
+        this.recipe = { ...newRecipe(), ...kept };
+        if (this.recipe.name === '') this.recipe.name = name.replace(/\.[^.]+$/, '').replace(/_\d{10,}_[a-z0-9]{1,8}$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      this.makeArt();
+    }
+
+    /** The art the token is drawn from: the source picture, without its background where that was asked for. */
+    makeArt() {
+      const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
+      if (this.recipe.removeBackground) {
+        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, this.recipe.removeBackground.tolerance, this.recipe.removeBackground.enclosed);
+        context.putImageData(new ImageData(cleared, this.pixels.width, this.pixels.height), 0, 0);
+      } else {
+        context.putImageData(this.pixels, 0, 0);
+      }
+      this.art = canvas;
+    }
+
+    /** Whether the token is the art alone, in its own proportions: nothing gives it a disc. */
+    get whole() {
+      return !this.recipe.frame && !this.recipe.backdrop;
+    }
+
+    set(changes) {
+      this.recipe = { ...this.recipe, ...changes };
+      if ('removeBackground' in changes) this.makeArt();
+      if (this.whole) this.recipe.cutout = null;
+      this.redraw();
+    }
+
+    async picture(kind, id) {
+      const key = `${kind}|${id}`;
+      if (!this.pictures.has(key)) {
+        const entry = this.store.entry(kind, id);
+        if (!entry) return null;
+        this.pictures.set(key, await this.store.bitmap(kind, entry));
+      }
+      return this.pictures.get(key);
+    }
+
+    /**
+     * The token's picture. `shape` stands in for the recipe's cutout while one is being drawn, `art`
+     * for the art where a moving picture is drawn frame by frame.
+     */
+    async compose(maxSide, shape, art) {
+      if (this.whole) return { canvas: this.art, frameShare: 1, side: 1 };
+      const { recipe } = this;
+      const entry = recipe.frame ? this.store.entry('frame', recipe.frame.id) : null;
+      const framePicture = entry ? await this.picture('frame', entry.id) : null;
+      const backdropPicture = recipe.backdrop && recipe.backdrop.kind === 'image' ? await this.picture('backdrop', recipe.backdrop.id) : null;
+      return compose.composeToken({
+        art: art || this.art,
+        placement: recipe.art,
+        backdrop: recipe.backdrop && recipe.backdrop.kind === 'color' ? { color: recipe.backdrop.color } : backdropPicture ? { picture: backdropPicture } : null,
+        frame: framePicture ? { picture: framePicture, opening: entry.opening, color: entry.tint ? recipe.frame.color || null : null } : null,
+        shape: shape === undefined ? recipe.cutout : shape,
+        maxSide,
+      });
+    }
+
+    /** Draws the token on the right, once per frame at most; a late answer for an older state is dropped. */
+    redraw() {
+      const turn = ++this.drawn;
+      this.contentEl.win.requestAnimationFrame(async () => {
+        if (turn !== this.drawn) return;
+        this.shown.toggleClass('is-empty', !this.art);
+        if (!this.art) { this.shown.setText('The token shows here once you have chosen a picture.'); this.note.empty(); return; }
+        try {
+          const made = this.facts.moving && isPlain(this.recipe) ? { canvas: parts.player(this.source), frameShare: 1, side: 1 } : await this.compose(PREVIEW_SIDE);
+          if (turn !== this.drawn) return;
+          this.frameShare = made.frameShare;
+          this.side = made.side || STAGE;
+          this.shown.empty();
+          this.shown.appendChild(made.canvas);
+          this.shown.toggleClass('is-movable', !this.whole);
+          this.note.setText(parts.noteFor(this));
+        } catch (error) {
+          console.error('[ATM] Could not draw the token', error);
+        }
+      });
+    }
+
+    press(event) {
+      if (event.button !== 0 || this.whole || !this.art) return;
+      this.pull = { x: event.clientX, y: event.clientY, art: this.recipe.art };
+      this.shown.setPointerCapture(event.pointerId);
+    }
+
+    /** Pulling the token moves the art under the frame. */
+    drag(event) {
+      if (!this.pull) return;
+      const perPixel = this.side / this.shown.getBoundingClientRect().width;
+      const { art } = this.pull;
+      this.set({ art: { ...art, x: Math.max(-1, Math.min(1, art.x + (event.clientX - this.pull.x) * perPixel)), y: Math.max(-1, Math.min(1, art.y + (event.clientY - this.pull.y) * perPixel)) } });
+    }
+
+    wheel(event) {
+      if (this.whole || !this.art) return;
+      event.preventDefault();
+      const zoom = Math.max(1, Math.min(3, this.recipe.art.zoom * (event.deltaY < 0 ? 1.05 : 1 / 1.05)));
+      this.set({ art: { ...this.recipe.art, zoom } });
+      if (this.steps[this.step].id === 'picture') this.go(this.step);
+    }
+
+    go(step) {
+      this.step = Math.max(0, Math.min(this.steps.length - 1, step));
+      this.nav.empty();
+      this.steps.forEach((entry, at) => {
+        const button = this.nav.createEl('button', { cls: `atm-studio__step${at === this.step ? ' is-current' : ''}`, attr: { type: 'button', 'aria-current': at === this.step ? 'step' : 'false' } });
+        button.createSpan({ text: String(at + 1), cls: 'atm-studio__number' });
+        const words = button.createSpan();
+        words.createDiv({ text: entry.label });
+        words.createDiv({ text: entry.state(), cls: 'atm-studio__state' });
+        button.disabled = !this.art && at > 0;
+        button.addEventListener('click', () => this.go(at));
+      });
+      this.body.empty();
+      this.steps[this.step].draw(this.body);
+      this.back.disabled = this.step === 0;
+      this.next.disabled = !this.art;
+      this.next.setText(this.step === this.steps.length - 1 ? (this.editing ? 'Save token' : 'Create token') : 'Next');
+      this.redraw();
+    }
+
+    /** Opens the cutout editor over the studio; a new cutout starts as the art above the disc's middle. */
+    drawCutout() {
+      const stage = compose.stagePicture(this.art, this.recipe.art, 900);
+      new parts.CutoutEditor(this.app, {
+        name: this.recipe.name || 'Token',
+        artUrl: stage.toDataURL('image/png'),
+        shape: this.recipe.cutout,
+        reach: 0.5,
+        disc: 1 / STAGE,
+        preview: async (shape) => (await this.compose(PREVIEW_SIDE, shape)).canvas,
+        save: (shape) => { this.set({ cutout: shape || defaultShape(0.5) }); this.go(this.step); },
+      }).open();
+    }
+
+    /** Makes the token: the picture, a copy of its source for later edits, and the token in Atlas' library. */
+    async create() {
+      const name = this.recipe.name.trim();
+      if (name === '') { new Notice('ATM: give the token a name.'); return; }
+      if (!this.recipe.collection) { new Notice('ATM: choose a collection.'); return; }
+      this.next.disabled = true;
+      try {
+        let data = this.source.bytes;
+        let extension = this.source.extension;
+        if (!isPlain(this.recipe)) {
+          if (this.facts.moving) new Notice('ATM: recording the moving token; this takes as long as its loop runs.');
+          const made = this.facts.moving ? await parts.record(this) : { blob: await compose.blobOf((await this.compose(compose.MAX_SIDE)).canvas, 'image/webp', 0.92), extension: 'webp' };
+          data = await made.blob.arrayBuffer();
+          extension = made.extension;
+        }
+        const source = this.source.isNew ? await this.store.keepSource(name, this.source.bytes, this.source.extension) : this.recipe.source;
+        await this.store.saveToken({ ...this.recipe, name, source }, data, extension);
+        new Notice(this.editing ? `ATM: "${name}" is updated.` : `ATM: "${name}" is in the collection "${this.recipe.collection}".`);
+        this.close();
+      } catch (error) {
+        console.error('[ATM] Could not make the token', error);
+        new Notice('ATM: the token could not be made, see the console.');
+        this.next.disabled = false;
+      }
+    }
+  };
+};
+
+module.exports.extensionOf = extensionOf;
+module.exports.MOVING = MOVING;
+module.exports.STILL = STILL;
