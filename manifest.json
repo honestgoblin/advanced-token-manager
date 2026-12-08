@@ -1,7 +1,7 @@
 {
   "id": "advanced-token-manager",
   "name": "Advanced Token Manager",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.8.7",
   "description": "A token studio for Atlas VTT. Frame a picture, take its background off, lay a backdrop behind it, cut the figure out over the frame, and save it as a token in one of your collections.",
   "author": "Ryan Carlson (Honest Goblin)",

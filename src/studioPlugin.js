@@ -35,6 +35,7 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
 
   plugin.registerView(makePanel.VIEW, (leaf) => new Panel(leaf, plugin));
   plugin.addRibbonIcon(ICON, 'New token in Advanced Token Manager', () => plugin.openStudio());
+  plugin.addRibbonIcon('panel-right', 'Open the token panel of Advanced Token Manager', () => plugin.openPanel());
   plugin.addCommand({ id: 'new-token', name: 'New token in the studio', callback: () => plugin.openStudio() });
   plugin.addCommand({ id: 'open-panel', name: 'Open the token panel', callback: () => plugin.openPanel() });
   plugin.addCommand({ id: 'export-pack', name: 'Export a pack of frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
@@ -47,5 +48,12 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   }));
   await plugin.store.load();
   await plugin.store.reconcile();
+  // A new install shows its panel once: after that it is where the user left it, closed included
+  plugin.app.workspace.onLayoutReady(async () => {
+    const data = (await plugin.loadData()) || {};
+    if (data.panelShown === true) return;
+    await plugin.saveData({ ...data, panelShown: true });
+    await plugin.openPanel();
+  });
   plugin.registerEvent(plugin.app.vault.on('rename', (file, from) => { plugin.store.followRename(from, file.path); }));
 };
