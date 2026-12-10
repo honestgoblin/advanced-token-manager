@@ -17,9 +17,9 @@ Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed
 
 ## Install
 
-Until ATM is in Obsidian's community plugins, install it with BRAT or by hand.
+ATM is in Obsidian's community plugins.
 
-**With BRAT:** install the community plugin BRAT, open **Settings → BRAT → Add beta plugin**, and give it this repository's address. Then enable **Advanced Token Manager** under **Settings → Community plugins**.
+**In Obsidian:** open **Settings → Community plugins → Browse**, search for **Advanced Token Manager**, and select **Install**, then **Enable**. Or open [its page in the community directory](https://community.obsidian.md/plugins/advanced-token-manager) and select **Add to Obsidian**.
 
 **By hand:** download `main.js`, `manifest.json` and `styles.css` from a release and place them in `<your vault>/.obsidian/plugins/advanced-token-manager/`. Then enable the plugin.
 
