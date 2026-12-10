@@ -2,6 +2,8 @@
 
 Advanced Token Manager is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online. For help, [open an issue](https://github.com/honestgoblin/advanced-token-manager/issues).
 
+<a href="https://atlas-vtt.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://atlas-vtt.dev/brand/compatible-with-atlas-vtt-dark.svg"><img src="https://atlas-vtt.dev/brand/compatible-with-atlas-vtt-light.svg" alt="Compatible with Atlas VTT" height="28"></picture></a>
+
 A token studio for [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt), the virtual tabletop for Obsidian. It takes a picture to a finished token in one of your Atlas collections, and keeps the recipe so that you can change the token later.
 
 Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed and enabled, and Obsidian 1.8.7 or newer on desktop.
