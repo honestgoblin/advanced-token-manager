@@ -9,6 +9,8 @@
 const { readShape } = require('./cutoutShape.js');
 const { colorOf, tagsOf } = require('./libraryModel.js');
 const { folderOf } = require('./tokenModel.js');
+const { folderOfArt } = require('./atlasFiles.js');
+const { readStrokes } = require('./brushMask.js');
 
 /** The stage's width. Art can show over the frame up to half a disc past the disc on every side. */
 const STAGE = 2;
@@ -57,7 +59,7 @@ function readRecipe(value) {
     collection: typeof value.collection === 'string' ? value.collection : '',
     folder: folderOf(value.folder),
     source: value.source,
-    removeBackground: value.removeBackground && typeof value.removeBackground === 'object' ? { tolerance: clamp(value.removeBackground.tolerance, 4, 80, 24), enclosed: value.removeBackground.enclosed === true } : null,
+    removeBackground: value.removeBackground && typeof value.removeBackground === 'object' ? { tolerance: clamp(value.removeBackground.tolerance, 4, 80, 24), enclosed: value.removeBackground.enclosed === true, strokes: readStrokes(value.removeBackground.strokes) } : null,
     art: placementOf(value.art),
     backdrop: backdropOf(value.backdrop),
     frame: frameOf(value.frame),
@@ -65,12 +67,36 @@ function readRecipe(value) {
   };
   for (const key of ['tokenId', 'imagePath']) if (typeof value[key] === 'string' && value[key] !== '') recipe[key] = value[key];
   for (const key of ['createdAt', 'usedAt']) if (typeof value[key] === 'number') recipe[key] = value[key];
+  if (value.adopted === true) recipe.adopted = true;
+  return recipe;
+}
+
+/**
+ * The start of a recipe for a token Atlas holds and ATM did not make: what its record states, in the
+ * collection its record file lies in. It names no source picture yet, so it is no recipe `readRecipe`
+ * would take: the studio gives it one, Atlas' stored art or a picture the user chooses. `adopted`
+ * marks the token as one that came from Atlas, whose placed tokens may still carry Atlas' ring.
+ */
+function recipeFromRecord(record, collection) {
+  const recipe = {
+    ...newRecipe(),
+    name: typeof record.name === 'string' ? record.name : '',
+    tags: tagsOf(record.tags),
+    size: clamp(record.size, 0.25, 8, 1),
+    playerCharacter: record.playerCharacter === true,
+    collection,
+    folder: folderOfArt(record.imagePath),
+    tokenId: record.id,
+    imagePath: record.imagePath,
+    adopted: true,
+  };
+  if (typeof record.createdAt === 'number') recipe.createdAt = record.createdAt;
   return recipe;
 }
 
 /**
  * Whether the token is its source picture as it is: nothing is laid around, behind or over it.
- * Such a picture is not drawn anew, so an animated one keeps playing.
+ * A moving or animated one is then kept byte for byte and keeps playing; a still is stored as WebP.
  */
 function isPlain(recipe) {
   return !recipe.frame && !recipe.backdrop && !recipe.cutout && !recipe.removeBackground;
@@ -104,4 +130,4 @@ function layout(opening, over) {
   return { side: half * 2, frame, frameShare: frame / (half * 2) };
 }
 
-module.exports = { STAGE, ART_UNDERLAP, MIN_ZOOM, MAX_ZOOM, newRecipe, readRecipe, placementOf, isPlain, artBox, frameWidth, layout };
+module.exports = { STAGE, ART_UNDERLAP, MIN_ZOOM, MAX_ZOOM, newRecipe, readRecipe, recipeFromRecord, placementOf, isPlain, artBox, frameWidth, layout };

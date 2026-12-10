@@ -534,3 +534,63 @@
 .atm-pack .atm-tile.is-there {
   opacity: 0.45;
 }
+
+.atm-panel__new + .atm-panel__new {
+  margin-top: var(--size-2-2);
+}
+
+.atm-atlas-tokens input[type="search"] {
+  width: 100%;
+  margin-bottom: var(--size-4-2);
+}
+
+.atm-atlas-tokens .atm-tokens {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.atm-atlas-tokens__row {
+  gap: var(--size-2-2);
+}
+
+.atm-atlas-tokens__row button {
+  flex: none;
+}
+
+.atm-atlas-tokens > .modal-content > button {
+  margin-top: var(--size-4-2);
+}
+
+.atm-convert__left {
+  max-height: 30vh;
+  overflow-y: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-mask-modal {
+  width: min(760px, 92vw);
+}
+
+.atm-mask__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.atm-mask__well {
+  display: grid;
+  place-items: center;
+  padding: var(--size-4-2);
+  border-radius: var(--radius-m);
+  /* A checked ground, so that what is see-through reads as see-through */
+  background: repeating-conic-gradient(var(--background-modifier-border) 0% 25%, var(--background-primary) 0% 50%) 0 0 / 20px 20px;
+}
+
+.atm-mask__canvas {
+  max-width: 100%;
+  max-height: 56vh;
+  cursor: crosshair;
+  touch-action: none;
+}

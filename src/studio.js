@@ -6,10 +6,13 @@
  * This file holds the window, what it knows about the token being made, and the making. The steps'
  * own controls are in `studioSteps.js`.
  */
-const { newRecipe, readRecipe, isPlain, STAGE } = require('./recipe.js');
+const { newRecipe, readRecipe, recipeFromRecord, isPlain, STAGE } = require('./recipe.js');
 const removal = require('./backgroundRemoval.js');
 const { defaultShape } = require('./cutoutShape.js');
 const compose = require('./compose.js');
+const convert = require('./convertArt.js');
+const brush = require('./brushMask.js');
+const { isAnimated } = require('./animated.js');
 
 /** The source picture is worked on at no more than this width: wider gains nothing in a token. */
 const WORK_SIDE = 2048;
@@ -26,12 +29,19 @@ module.exports = (obsidian, parts) => {
   const { Modal, Notice } = obsidian;
 
   return class Studio extends Modal {
-    /** `start` is `{ recipe }` to change a token made before, `{ file }` or `{ path }` to begin with a picture, or nothing. */
+    /**
+     * `start` is `{ recipe }` to change a token made before, `{ file }` or `{ path }` to begin with a
+     * picture, or nothing. `{ token, art }` takes in a token Atlas holds and ATM did not make
+     * (`store.atlasTokens`): with `art: 'keep'` its stored picture gets a frame, with `art: 'replace'`
+     * the user gives it a new picture. Either way it keeps its id, collection and place on the maps.
+     */
     constructor(app, store, start) {
       super(app);
       this.store = store;
       this.start = start || {};
-      this.recipe = this.start.recipe ? readRecipe(this.start.recipe) : newRecipe();
+      /** A token taken in from Atlas: 'keep' or 'replace', what becomes of its art; null for any other start. */
+      this.adopting = this.start.token ? (this.start.art === 'replace' ? 'replace' : 'keep') : null;
+      this.recipe = this.start.token ? recipeFromRecord(this.start.token.record, this.start.token.collection) : this.start.recipe ? readRecipe(this.start.recipe) : newRecipe();
       this.editing = Boolean(this.recipe.tokenId);
       /** The source picture as chosen: its bytes and kind, and whether it still has to be copied into the vault. */
       this.source = null;
@@ -49,7 +59,7 @@ module.exports = (obsidian, parts) => {
 
     async onOpen() {
       this.modalEl.addClass('atm-studio');
-      this.titleEl.setText(this.editing ? `Edit token: ${this.recipe.name}` : 'New token');
+      this.titleEl.setText(this.adopting === 'keep' ? `Add a ring: ${this.recipe.name}` : this.adopting ? `Replace art: ${this.recipe.name}` : this.editing ? `Edit token: ${this.recipe.name}` : 'New token');
       const layout = this.contentEl.createDiv({ cls: 'atm-studio__layout' });
       this.nav = layout.createEl('nav', { cls: 'atm-studio__steps', attr: { 'aria-label': 'Steps' } });
       this.body = layout.createDiv({ cls: 'atm-studio__body' });
@@ -60,7 +70,9 @@ module.exports = (obsidian, parts) => {
       foot.createEl('button', { text: 'Cancel', attr: { type: 'button' } }).addEventListener('click', () => this.close());
       foot.createSpan({ cls: 'atm-studio__gap' });
       this.back = foot.createEl('button', { text: 'Back', attr: { type: 'button' } });
+      this.find = foot.createEl('button', { text: 'Create and find in Atlas', attr: { type: 'button', title: 'Creates the token and copies its name, to find it in Atlas\' asset manager and place it on a map.' } });
       this.next = foot.createEl('button', { text: 'Next', cls: 'mod-cta', attr: { type: 'button' } });
+      this.find.addEventListener('click', () => this.create(true));
       this.back.addEventListener('click', () => this.go(this.step - 1));
       this.next.addEventListener('click', () => (this.step === this.steps.length - 1 ? this.create() : this.go(this.step + 1)));
       this.shown.addEventListener('pointerdown', (event) => this.press(event));
@@ -76,14 +88,17 @@ module.exports = (obsidian, parts) => {
           // The token may have been moved in Atlas since: its collection and folder are read from Atlas' files
           Object.assign(this.recipe, await this.store.placeOf(this.recipe));
         }
-        if (this.editing) await this.takeBytes(await this.store.bytes(this.recipe.source), this.recipe.source, false);
+        if (this.adopting === 'keep') await this.takeBytes(await this.store.bytes(this.recipe.imagePath), this.recipe.imagePath.slice(this.recipe.imagePath.lastIndexOf('/') + 1), true);
+        else if (this.adopting) this.art = null;
+        else if (this.editing) await this.takeBytes(await this.store.bytes(this.recipe.source), this.recipe.source, false);
         else if (this.start.file) await this.takeFile(this.start.file);
         else if (this.start.path) await this.takePath(this.start.path);
       } catch (error) {
         console.error('[ATM] Could not open the picture', error);
         new Notice('ATM: the picture could not be opened, see the console.');
       }
-      this.go(0);
+      // A token that only gets a ring starts where the rings are
+      this.go(this.adopting === 'keep' && this.art ? this.steps.findIndex((step) => step.id === 'frame') : 0);
     }
 
     onClose() {
@@ -117,7 +132,9 @@ module.exports = (obsidian, parts) => {
       this.source = { bytes, extension, name, isNew, type };
       this.facts = { moving, transparent: removal.hasTransparency(pixels.data), plain: !moving && removal.looksPlain(pixels.data, pixels.width, pixels.height) };
       if (isNew) {
-        const kept = { name: this.recipe.name, tags: this.recipe.tags, size: this.recipe.size, playerCharacter: this.recipe.playerCharacter, collection: this.recipe.collection, folder: this.recipe.folder };
+        // A token that exists stays that token with another picture: its id and its art's file are kept
+        const kept = {};
+        for (const key of ['name', 'tags', 'size', 'playerCharacter', 'collection', 'folder', 'tokenId', 'imagePath', 'createdAt', 'adopted']) if (key in this.recipe) kept[key] = this.recipe[key];
         this.recipe = { ...newRecipe(), ...kept };
         if (this.recipe.name === '') this.recipe.name = name.replace(/\.[^.]+$/, '').replace(/_\d{10,}_[a-z0-9]{1,8}$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
       }
@@ -128,7 +145,8 @@ module.exports = (obsidian, parts) => {
     makeArt() {
       const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
       if (this.recipe.removeBackground) {
-        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, this.recipe.removeBackground.tolerance, this.recipe.removeBackground.enclosed);
+        const { tolerance, enclosed, strokes } = this.recipe.removeBackground;
+        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, tolerance, enclosed, brush.maskOf(strokes, this.pixels.width, this.pixels.height));
         context.putImageData(new ImageData(cleared, this.pixels.width, this.pixels.height), 0, 0);
       } else {
         context.putImageData(this.pixels, 0, 0);
@@ -238,7 +256,10 @@ module.exports = (obsidian, parts) => {
       this.steps[this.step].draw(this.body);
       this.back.disabled = this.step === 0;
       this.next.disabled = !this.art;
-      this.next.setText(this.step === this.steps.length - 1 ? (this.editing ? 'Save token' : 'Create token') : 'Next');
+      const last = this.step === this.steps.length - 1;
+      this.next.setText(last ? (this.editing ? 'Save token' : 'Create token') : 'Next');
+      this.find.toggleClass('atm-hidden', !last || this.editing);
+      this.find.disabled = !this.art;
       this.redraw();
     }
 
@@ -256,12 +277,31 @@ module.exports = (obsidian, parts) => {
       }).open();
     }
 
-    /** Makes the token: the picture, a copy of its source for later edits, and the token in Atlas' library. */
-    async create() {
+    /** Opens the brush over the studio: the user paints what removal should keep and what it should take. */
+    paintMask() {
+      const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
+      context.putImageData(this.pixels, 0, 0);
+      new parts.MaskEditor(this.app, {
+        name: this.recipe.name || 'Token',
+        picture: canvas,
+        tolerance: this.recipe.removeBackground.tolerance,
+        enclosed: this.recipe.removeBackground.enclosed,
+        strokes: this.recipe.removeBackground.strokes || [],
+        save: (strokes) => { this.set({ removeBackground: { ...this.recipe.removeBackground, strokes } }); this.go(this.step); },
+      }).open();
+    }
+
+    /**
+     * Makes the token: the picture, a copy of its source for later edits, and the token in Atlas' library.
+     * With `find`, the user is then shown the way to it in Atlas: ATM cannot place a token on a map itself.
+     */
+    async create(find) {
       const name = this.recipe.name.trim();
       if (name === '') { new Notice('ATM: give the token a name.'); return; }
       if (!this.recipe.collection) { new Notice('ATM: choose a collection.'); return; }
+      if (this.adopting === 'keep' && !this.recipe.frame) { new Notice('ATM: choose a frame for the token first.'); return; }
       this.next.disabled = true;
+      this.find.disabled = true;
       try {
         let data = this.source.bytes;
         let extension = this.source.extension;
@@ -270,16 +310,46 @@ module.exports = (obsidian, parts) => {
           const made = this.facts.moving ? await parts.record(this) : { blob: await compose.blobOf((await this.compose(compose.MAX_SIDE)).canvas, 'image/webp', 0.92), extension: 'webp' };
           data = await made.blob.arrayBuffer();
           extension = made.extension;
+        } else if (!this.facts.moving && extension !== 'webp' && !isAnimated(data)) {
+          // A still that is the token as it is, is stored as Atlas stores stills: as WebP, where that is smaller
+          const smaller = await convert.toWebp(data);
+          if (smaller.byteLength < data.byteLength) { data = smaller; extension = 'webp'; }
         }
         const source = this.source.isNew ? await this.store.keepSource(name, this.source.bytes, this.source.extension) : this.recipe.source;
-        await this.store.saveToken({ ...this.recipe, name, source }, data, extension);
-        new Notice(this.editing ? `ATM: "${name}" is updated.` : `ATM: "${name}" is in the collection "${this.recipe.collection}".`);
+        const before = this.recipe.imagePath;
+        const kept = await this.store.saveToken({ ...this.recipe, name, source }, data, extension);
+        if (find) await this.showTheWay(kept);
+        else new Notice(this.editing ? `ATM: "${name}" is updated.` : `ATM: "${name}" is in the collection "${this.recipe.collection}".`);
+        if (this.adopting && this.start.token.ring) await this.ringsOff([before, kept.imagePath]);
         this.close();
       } catch (error) {
         console.error('[ATM] Could not make the token', error);
         new Notice('ATM: the token could not be made, see the console.');
         this.next.disabled = false;
+        this.find.disabled = false;
       }
+    }
+
+    /** Says where the new token is in Atlas, with its name copied for the asset manager's search. The notice stays until it is clicked. */
+    async showTheWay(recipe) {
+      let copied = true;
+      try {
+        await navigator.clipboard.writeText(recipe.name);
+      } catch {
+        copied = false;
+      }
+      const place = [recipe.collection, ...recipe.folder.split('/').filter(Boolean)].join(' › ');
+      new Notice(`ATM: "${recipe.name}" is in Atlas' asset manager under ${place}. ${copied ? 'Its name is copied: paste it into the asset manager\'s search' : 'Search for its name in the asset manager'} and click the token to place it on the map.`, 0);
+    }
+
+    /**
+     * A token that had Atlas' ring has none from now on: its picture holds its own frame. The tokens
+     * of it already on maps carry the ring themselves, so it is taken off them where their map is closed.
+     */
+    async ringsOff(paths) {
+      const result = await this.store.takeRingsOff(paths.filter(Boolean));
+      if (result.tokens > 0) new Notice(`ATM: took Atlas' ring off ${result.tokens} placed token${result.tokens === 1 ? '' : 's'} in ${result.maps} map${result.maps === 1 ? '' : 's'}.`);
+      if (result.open.length > 0) new Notice(`ATM: ${result.open.length === 1 ? 'an open map still shows' : 'open maps still show'} Atlas' ring on this token: ${result.open.map((path) => path.slice(path.lastIndexOf('/') + 1)).join(', ')}. Close ${result.open.length === 1 ? 'it' : 'them'} and run "Take Atlas' ring off placed tokens" from the command palette.`, 0);
     }
   };
 };

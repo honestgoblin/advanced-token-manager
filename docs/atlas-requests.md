@@ -1,0 +1,65 @@
+# What Atlas' plugin API could offer companion plugins
+
+This is a running archive of places where Advanced Token Manager (ATM) met the edge of what a companion plugin can do with Atlas VTT. It is kept to share with Atlas' maintainer at a later date, for ATM and for other plugins that will meet the same limits.
+
+ATM depends only on Atlas' file formats and its official plugin API (`app.plugins.plugins['atlas-vtt'].api`). It does not use Atlas' CSS class names, React internals, stores or renderer privates, and it sends no synthetic clicks or drops. Each entry below is something ATM left out or reduced for that reason, and what would lift the limit. The suggested functions are sketches of the need, not demands for one signature.
+
+Entries are never deleted. When an Atlas release changes one, the entry gets a dated line.
+
+---
+
+## 1. Put a library token on the open map
+
+- **Recorded:** 2026-12-10, against Atlas 0.23.0 (API 0.2).
+- **Context:** A user finishes a token in ATM's studio and wants it on the map they have open, in one step ("Save and place").
+- **What Atlas offers today:** `tokens.place` moves tokens that are already on the map and ignores ids it does not list. No command, `obsidian://` link or drop target takes a token from outside; the asset manager's drag is its own internal state. Writing the token into the `.atlasmap` file works only for a closed map, and would skip what Atlas works out when it places a token: vision defaults, statblock values, rolled hit points.
+- **What would lift it:** a function that places a library token by its asset id, for example `tokens.add({ assetId, x?, y? })`, built by Atlas exactly as a click in the asset manager builds it. Without a position, the middle of the view would do.
+- **What it makes possible:** "Save and place" in token studios; generators that put a rolled encounter on the map; importers that place what they bring in.
+- **What ATM does meanwhile:** saves the token, copies its name, and tells the user where to find it in Atlas' asset manager.
+
+## 2. Read and set a placed token's picture and ring
+
+- **Recorded:** 2026-12-10, against Atlas 0.23.0 (API 0.2).
+- **Context:** ATM adds a frame to a token Atlas made. The new picture holds the frame, so the token must lose Atlas' own ring. Atlas copies `showRing` onto each token when it is placed, so tokens already on maps keep the ring over the new picture.
+- **What Atlas offers today:** a `TokenHandle` carries `id`, `name`, `x` and `y` only: nothing says which library token it came from, what it shows, or whether it has a ring. Atlas' own fix (`services/tokenRingSync.ts`, `setTokenRing`) reaches the open maps through their stores, which a companion must not do. A companion can rewrite closed `.atlasmap` files, but an open map's next autosave writes the old value back.
+- **What would lift it:** either of these.
+  - `assetId`, `imagePath` and `showRing` on `TokenHandle`, and a way to change `showRing` on placed tokens.
+  - One function that does what `setTokenRing` does: set the ring for a library token and every token placed from it, on open and closed maps.
+- **What it makes possible:** any plugin that changes a token's art can keep the map, the asset card and the initiative list in step; plugins that restyle tokens (status rings, faction colours) get a supported switch.
+- **What ATM does meanwhile:** sets `showRing: false` in closed map files only, lists the open maps that hold the token, and asks the user to close them and run the fix again.
+
+## 3. Add entries to a token's menu in the asset manager
+
+- **Recorded:** 2026-12-10, against Atlas 0.23.0 (API 0.2).
+- **Context:** "Add a ring in ATM", "Replace art in ATM" and "Edit in ATM" belong on the token the user is looking at, which is in Atlas' asset manager.
+- **What Atlas offers today:** the API has extension points for appearance settings and token overlays, none for menus. The asset manager's context menu is Atlas' own component.
+- **What would lift it:** an extension point for menu entries on library assets, for example `assets.addMenuItem({ types: ['token'], title, icon, onClick(asset) })`, where `asset` gives at least the id, the collection and the art's path. A matching one for tokens on the map would serve the same plugins.
+- **What it makes possible:** companions that act on a token, a map or an encounter can be reached where the user already is, the way Obsidian's `file-menu` event serves plugins that act on files.
+- **What ATM does meanwhile:** offers the entries in its own side panel, as commands, and in Obsidian's file menu on a token's record or art file.
+
+## 4. Open the asset manager at a token
+
+- **Recorded:** 2026-12-10, against Atlas 0.23.0 (API 0.2).
+- **Context:** After saving a token, ATM wants to show it to the user in Atlas, ready to be placed.
+- **What Atlas offers today:** no command or API function opens the asset manager, and none selects a collection, folder or asset in it.
+- **What would lift it:** a command that opens the asset manager, and a function such as `assets.reveal(assetId)` that opens it at that asset.
+- **What it makes possible:** a hand-over from any companion that makes or changes library assets. With entry 1 it is not needed for placing, but it stays useful for "show me what was just imported".
+- **What ATM does meanwhile:** names the collection and folder in a notice and copies the token's name for the asset manager's search.
+
+## 5. Read the token library, and be told when it changes
+
+- **Recorded:** 2026-12-10, against Atlas 0.23.0 (API 0.2).
+- **Context:** ATM lists Atlas' tokens so the user can pick one to change, and follows tokens the user moves or renames in Atlas.
+- **What Atlas offers today:** the record files, which ATM reads: `atlas-vtt/collections/<collection>/tokens/**/<id>.json` with the `atlasRecord` key, format 1. This works and has been stable from 0.22.1 to 0.23.0, but it is a file format ATM has to re-check at every release, and ATM cannot tell a record Atlas has taken in from one it is still holding back (a copy waiting out `COPY_SETTLE_MS`, a file from a newer format).
+- **What would lift it:** `assets.list({ type: 'token', collection? })` returning id, name, collection, tags, art path, ring, size and folder, and `assets.onChange(listener)`.
+- **What it makes possible:** token pickers, bulk tools and exporters that show exactly what Atlas shows, without each plugin carrying its own copy of the reader's rules.
+- **What ATM does meanwhile:** reads the record files and checks its assumptions against Atlas' reader at each release (see the README's "tested with" line).
+
+## 6. Create or change a library token through Atlas
+
+- **Recorded:** 2026-12-10, against Atlas 0.23.0 (API 0.2).
+- **Context:** ATM writes token art and record files itself. That is how every token it makes reaches Atlas, and how it saves over one.
+- **What Atlas offers today:** Atlas takes in a record another plugin writes (on the vault's `create` and `modify`) and follows a vault rename of the art everywhere. Both hold in 0.23.0. What a companion cannot get this way: Atlas' own thumbnail and image conversion, its checks, and one moment at which the token is known to be in the library.
+- **What would lift it:** `assets.saveToken({ id?, name, collection, folder?, tags?, art, showRing?, size?, playerCharacter? })` that creates a token or replaces one by id and resolves when the library holds it.
+- **What it makes possible:** companions stop writing into Atlas' folders at all, so a change to the record format can no longer break them; entries 1 and 4 can follow a save without waiting on a file watcher.
+- **What ATM does meanwhile:** writes the files in the format Atlas reads, keeps every field of a record it does not own, and moves files through the vault so Atlas follows.

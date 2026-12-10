@@ -6,6 +6,8 @@
  *
  * Pixels are RGBA bytes, row by row, as a canvas gives them. No Obsidian and no DOM here.
  */
+const { KEEP, REMOVE } = require('./brushMask.js');
+
 const SAMPLE_STEP = 2;
 /** How far, in colour steps of 0..255 per channel, most of the border may lie from the fitted background to count as plain. */
 const PLAIN_SPREAD = 14;
@@ -127,11 +129,17 @@ function looksPlain(data, width, height) {
  * With `enclosed`, patches of background the figure closes in (between an arm and the body) go too,
  * where they are larger than a speck; that also takes a larger part of the figure in the
  * background's colour, which is why it is asked for and not assumed.
+ *
+ * `mask` is what the user painted over the picture (`brushMask.js`), a byte a pixel, or nothing.
+ * What is painted "keep" never goes and is a wall the removal does not cross, which is what stops
+ * it where a background fades into the figure. What is painted "remove" always goes, and the
+ * removal spreads on from there as it does from the border, so one dab clears a closed-in patch.
  */
-function removeBackground(data, width, height, tolerance, enclosed) {
+function removeBackground(data, width, height, tolerance, enclosed, mask) {
   const out = new Uint8ClampedArray(data);
   const fit = fitBackground(data, width, height);
-  if (!fit) return out;
+  const painted = mask && mask.length === width * height ? mask : null;
+  if (!fit && !painted) return out;
   const limit = Math.min(80, Math.max(4, tolerance));
   const soft = limit * 2;
   const gone = new Uint8Array(width * height);
@@ -140,10 +148,17 @@ function removeBackground(data, width, height, tolerance, enclosed) {
   let tail = 0;
   const take = (x, y) => {
     const index = y * width + x;
-    if (gone[index] || distance(data, width, height, fit, x, y) > limit) return;
+    if (gone[index] || !fit || (painted && painted[index] === KEEP) || distance(data, width, height, fit, x, y) > limit) return;
     gone[index] = 1;
     queue[tail++] = index;
   };
+  if (painted) {
+    for (let index = 0; index < painted.length; index++) {
+      if (painted[index] !== REMOVE) continue;
+      gone[index] = 1;
+      queue[tail++] = index;
+    }
+  }
   for (let x = 0; x < width; x++) { take(x, 0); take(x, height - 1); }
   for (let y = 0; y < height; y++) { take(0, y); take(width - 1, y); }
   const spread = () => {
@@ -158,7 +173,7 @@ function removeBackground(data, width, height, tolerance, enclosed) {
     }
   };
   spread();
-  if (enclosed) {
+  if (enclosed && fit) {
     const speck = Math.max(12, width * height * ENCLOSED_SHARE);
     for (let index = 0; index < width * height; index++) {
       if (gone[index]) continue;
@@ -176,7 +191,8 @@ function removeBackground(data, width, height, tolerance, enclosed) {
       const at = index * 4;
       if (gone[index]) { out[at + 3] = 0; continue; }
       const beside = (x > 0 && gone[index - 1]) || (x < width - 1 && gone[index + 1]) || (y > 0 && gone[index - width]) || (y < height - 1 && gone[index + width]);
-      if (!beside) continue;
+      // A painted "keep" stays whole, and without a background to read there is no rim to soften
+      if (!beside || !fit || (painted && painted[index] === KEEP)) continue;
       const far = distance(data, width, height, fit, x, y);
       if (far >= soft) continue;
       const alpha = Math.max(0.15, (far - limit) / (soft - limit) * 0.85 + 0.15);

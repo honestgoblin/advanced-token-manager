@@ -49,7 +49,7 @@ export function installElementHelpers(): void {
 }
 
 export class TFile {
-  constructor(public path: string, public stat = { mtime: 0 }) {}
+  constructor(public path: string, public stat: { mtime: number; size?: number } = { mtime: 0 }) {}
 }
 
 /** A vault in memory, with the calls of Obsidian's vault and adapter the plugin makes. */
@@ -65,7 +65,8 @@ export class Vault {
   }
 
   getAbstractFileByPath(path: string): TFile | { path: string } | null {
-    return this.files.has(path) ? new TFile(path) : this.folders.has(path) ? { path } : null;
+    const data = this.files.get(path);
+    return data !== undefined ? new TFile(path, { mtime: 0, size: data instanceof ArrayBuffer ? data.byteLength : data.length }) : this.folders.has(path) ? { path } : null;
   }
 
   on(): object { return {}; }
@@ -75,6 +76,12 @@ export class Vault {
   async createBinary(path: string, data: ArrayBuffer): Promise<void> { if (this.files.has(path)) throw new Error(`Exists: ${path}`); this.put(path, data); }
   async modify(file: TFile, data: string): Promise<void> { this.put(file.path, data); }
   async modifyBinary(file: TFile, data: ArrayBuffer): Promise<void> { this.put(file.path, data); }
+  /** Changes a text file's content from what it holds at that moment, as Obsidian's `process` does. */
+  async process(file: TFile, change: (text: string) => string): Promise<string> {
+    const next = change(String(this.files.get(file.path)));
+    this.put(file.path, next);
+    return next;
+  }
   async rename(file: TFile, path: string): Promise<void> {
     const data = this.files.get(file.path);
     if (data === undefined || this.files.has(path)) throw new Error(`Cannot move ${file.path} to ${path}`);
@@ -225,15 +232,19 @@ export async function standInPlugin(vault: Vault, carried = false): Promise<Reco
   let data: unknown = null;
   /** The views opened in the sidebar, by type. */
   const panels: string[] = [];
+  /** The files a test has open in a tab, as the views of Obsidian that show a file name them. */
+  const openFiles: string[] = [];
   return {
     app: { vault, fileManager: { trashFile: async (file: TFile) => { vault.files.delete(file.path); } }, workspace: {
       on: () => ({}),
       getLeavesOfType: () => [],
+      iterateAllLeaves: (each: (leaf: { view: { file: { path: string } } }) => void) => { for (const path of openFiles) each({ view: { file: { path } } }); },
       onLayoutReady: (run: () => void) => { run(); },
       getRightLeaf: () => ({ setViewState: async (state: { type: string }) => { panels.push(state.type); } }),
       revealLeaf: () => {},
     } },
     panels,
+    openFiles,
     manifest: { dir },
     ...(carried ? { builtInPictures } : {}),
     loadData: async () => (data === null ? null : JSON.parse(JSON.stringify(data))),

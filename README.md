@@ -7,11 +7,14 @@ Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed
 ## What it does
 
 - **Picture.** Drop a picture, choose a file, or right-click an image in your vault. PNG, JPEG, WebP, GIF, WebM and MP4.
-- **Background.** Take a plain background off a picture, or lay a backdrop from your own library behind see-through art.
+- **Background.** Take a plain background off a picture, or lay a backdrop from your own library behind see-through art. Where a background fades into the figure and too much or too little comes off, paint over the picture with a brush: "keep" brings a part of the figure back and stops the removal there, "remove" takes what was left. The strokes are kept with the token, so they are there when you edit it.
 - **Frame.** Pick a frame from your library. Add your own frames with a name and tags, star your favourites, and give a grey frame any colour. Five frames come with ATM.
 - **Cutout.** Optional: draw which part of the figure rises over the frame.
 - **Finish.** Name, size, tags, folder, collection, and whether the token is a player character. The token appears in Atlas' asset manager a moment later.
+- **Place.** "Create and find in Atlas" creates the token, copies its name and tells you where it is in Atlas' asset manager. Placing it on the map is one paste and one click there: Atlas gives other plugins no way to place a token.
 - **Edit.** Open a token from ATM's side panel to change it. Tokens already on a map show the new picture.
+- **Atlas' own tokens.** "Atlas tokens…" in the side panel lists every token in your collections. A token ATM did not make can get a ring around the picture Atlas keeps ("Add a ring in ATM") or new art ("Replace art in ATM"). It stays the same token: its name, its collection, its statblock and its place on your maps.
+- **Smaller pictures.** **Convert a collection's token art to WebP** (command palette, or the button in "Atlas tokens…") writes a collection's PNG and JPEG token pictures again as WebP, as Atlas does with what it imports. It tells you first what it will touch. Tokens keep their place on your maps, and the pictures as they were go to Obsidian's trash.
 - **Find.** The side panel lists your tokens by folder, with a search, tags and the ten you used last. ATM's folders are Atlas' own token folders.
 - **Packs.** Export frames and backdrops you made as one `.atmpack` file, and add a pack someone gave you after a look at what is in it.
 
@@ -35,6 +38,10 @@ Click the ribbon icon, or run **New token in the studio** from the command palet
 
 ATM writes Atlas' token files itself. Should a later Atlas change how it stores tokens, "Add to collection" may stop working until ATM follows.
 
+## Atlas versions
+
+Tested with Atlas VTT 0.23.0. ATM uses only the files Atlas keeps its tokens in, never Atlas' inner workings, and those files are read the same way in 0.22.1 and 0.23.0. What Atlas' plugin API would have to offer for ATM to do more is collected in [docs/atlas-requests.md](docs/atlas-requests.md).
+
 ## Privacy
 
 ATM works offline. It makes no network request, has no telemetry and needs no account. A pack is a file you hand on yourself.
@@ -44,8 +51,13 @@ ATM works offline. It makes no network request, has no telemetry and needs no ac
 - Desktop only.
 - A cutout stays inside the token's square, so a token with a cutout has a smaller frame than one without.
 - A token's colour is part of its picture. To change it, edit the token in ATM.
+- A still that becomes a token with no frame, backdrop or cutout is stored as WebP where that is smaller. Animated pictures and videos are kept byte for byte.
+- Converting to WebP holds a picture to 1024 pixels and loses a little detail, as any WebP does. It leaves alone animated pictures, pictures outside the `atlas-vtt` folder, and pictures that would not get smaller.
+- The brush works on still pictures whose background ATM can take off, and a token keeps at most 120 strokes. Choosing another picture for a token starts the removal, and the brush, anew.
 - A moving picture with a frame, backdrop or cutout is recorded anew as a WebM video.
-- Tokens that were not made in ATM have no recipe and cannot be edited in it.
+- Of a token that was not made in ATM, Atlas keeps only the finished picture, at most 400 pixels wide. "Add a ring" works from that picture; for a sharper token use "Replace art" with the original. After either, the token is one of ATM's and can be edited.
+- A token taken in from Atlas loses Atlas' own ring: its picture holds the frame. ATM switches the ring off on the maps that are closed. A map that is open keeps it until you close the map and run **Take Atlas' ring off placed tokens** from the command palette.
+- ATM cannot add its entries to Atlas' own token menu. Use the side panel, the command **Add a ring to an Atlas token, or replace its art**, or right-click a token's file under `atlas-vtt` in Obsidian's file list.
 
 ## Build
 

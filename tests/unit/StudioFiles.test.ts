@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import atlas from '../../src/atlasFiles.js';
+import rings from '../../src/mapRings.js';
+import recipes from '../../src/recipe.js';
 
 // ATM writes a studio token straight into Atlas' library files. Atlas' own reader is not at hand
 // here: the record is read back as plain JSON, in the form Atlas' record files have.
@@ -55,5 +57,62 @@ describe('a studio token\'s record file', () => {
     expect(atlas.newTokenId(1700000000000, 0.5)).toMatch(/^token-1700000000000-[a-z0-9]{6}$/);
     expect(atlas.collectionName('  My: Heroes/2  ')).toBe('My Heroes 2');
     expect(atlas.collectionName(' /: ')).toBeNull();
+  });
+});
+
+describe('a token Atlas holds and ATM did not make', () => {
+  const record = { format: 1, id: 'token-9-orc001', type: 'token', name: 'Orc', tags: ['Orc', 'brute'], collection: 'QA', createdAt: 50, modifiedAt: 60, imagePath: 'atlas-vtt/collections/QA/tokens/Monsters/Orcs/Orc_9_orc001.webp', size: 1.5, statblockPath: 'Monsters/Orc.md' };
+
+  it('is known by where its record may lie, in or below a collection\'s token folder', () => {
+    expect(atlas.isTokenRecordPath('atlas-vtt/collections/QA/tokens/token-9-orc001.json')).toBe(true);
+    expect(atlas.isTokenRecordPath('atlas-vtt/collections/QA/tokens/Monsters/token-9-orc001.json')).toBe(true);
+    expect(atlas.isTokenRecordPath('atlas-vtt/collections/QA/maps/cave.json')).toBe(false);
+    expect(atlas.isTokenRecordPath('atlas-vtt/collections/QA/collection.json')).toBe(false);
+  });
+
+  it('starts a recipe from its record: the same token, in its file\'s collection and its art\'s folder, with no source yet', () => {
+    const recipe = recipes.recipeFromRecord(record, 'Moved');
+    expect(recipe).toMatchObject({ tokenId: record.id, name: 'Orc', collection: 'Moved', folder: 'Monsters/Orcs', imagePath: record.imagePath, size: 1.5, createdAt: 50, playerCharacter: false, adopted: true, source: '', frame: null });
+    expect(recipes.readRecipe(recipe)).toBeNull();
+    expect(recipes.readRecipe({ ...recipe, source: 'ATM/sources/orc.webp' })).toMatchObject({ tokenId: record.id, adopted: true });
+  });
+
+  it('keeps its art\'s place and name when the picture\'s kind changes', () => {
+    expect(atlas.withExtension('atlas-vtt/assets/Orc_9_orc001.png', 'webp')).toBe('atlas-vtt/assets/Orc_9_orc001.webp');
+    expect(atlas.withExtension('atlas-vtt/collections/Q.A/tokens/Orc', 'webm')).toBe('atlas-vtt/collections/Q.A/tokens/Orc.webm');
+  });
+});
+
+describe('Atlas\' ring on tokens already on a map', () => {
+  const art = 'atlas-vtt/assets/Orc_9_orc001.webp';
+  const map = (tokens: Record<string, unknown>): string => JSON.stringify({ version: 3, state: { grid: { size: 70 }, objects: { tokens, walls: {} } } });
+  const tokensOf = (text: string): Record<string, Record<string, unknown>> => JSON.parse(text).state.objects.tokens;
+
+  it('comes off the tokens drawn with the art, and off nothing else', () => {
+    const content = map({
+      a: { id: 'a', imagePath: art, x: 10, y: 20, hp: { current: 4, max: 9 } },
+      b: { id: 'b', imagePath: art, showRing: true },
+      c: { id: 'c', imagePath: art, showRing: false },
+      d: { id: 'd', imagePath: 'atlas-vtt/assets/Elf.webp' },
+    });
+    expect(rings.ringedIn(content, [art])).toBe(2);
+    const changed = rings.withoutRing(content, ['atlas-vtt/assets/Orc_9_orc001.png', art])!;
+    expect(tokensOf(changed)).toEqual({
+      a: { id: 'a', imagePath: art, x: 10, y: 20, hp: { current: 4, max: 9 }, showRing: false },
+      b: { id: 'b', imagePath: art, showRing: false },
+      c: { id: 'c', imagePath: art, showRing: false },
+      d: { id: 'd', imagePath: 'atlas-vtt/assets/Elf.webp' },
+    });
+    expect(JSON.parse(changed).state.grid).toEqual({ size: 70 });
+    expect(rings.ringedIn(changed, [art])).toBe(0);
+  });
+
+  it('leaves a map alone that holds no such token, and a file that is no map it knows', () => {
+    expect(rings.withoutRing(map({ d: { imagePath: 'atlas-vtt/assets/Elf.webp' } }), [art])).toBeNull();
+    expect(rings.withoutRing(map({ c: { imagePath: art, showRing: false } }), [art])).toBeNull();
+    for (const text of ['not json', '[]', '{"state":{"objects":{"tokens":[]}}}', '{"state":null}', '{}']) {
+      expect(rings.withoutRing(text, [art])).toBeNull();
+      expect(rings.ringedIn(text, [art])).toBe(0);
+    }
   });
 });
