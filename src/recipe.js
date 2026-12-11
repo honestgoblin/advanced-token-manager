@@ -7,9 +7,9 @@
  * of it. No Obsidian and no DOM here.
  */
 const { readShape } = require('./cutoutShape.js');
-const { colorOf, tagsOf } = require('./libraryModel.js');
+const { colorOf } = require('./libraryModel.js');
 const { folderOf } = require('./tokenModel.js');
-const { folderOfArt } = require('./atlasFiles.js');
+const { folderOfArt, tagsOf } = require('./atlasFiles.js');
 const { readStrokes } = require('./brushMask.js');
 
 /** The stage's width. Art can show over the frame up to half a disc past the disc on every side. */

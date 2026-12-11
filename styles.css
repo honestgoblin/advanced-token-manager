@@ -340,6 +340,11 @@
   margin: var(--size-4-2) 0;
 }
 
+.atm-studio__tags {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
 .atm-chip {
   height: auto;
   padding: 2px 10px;

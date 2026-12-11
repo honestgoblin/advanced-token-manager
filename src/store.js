@@ -160,6 +160,18 @@ module.exports = (obsidian) => class Store {
     return listed.folders.map((folder) => folder.slice(folder.lastIndexOf('/') + 1)).filter((name) => !name.startsWith('.')).sort((a, b) => a.localeCompare(b));
   }
 
+  /** The tags a collection registers for its tokens in Atlas, by name; none for a collection Atlas has not made yet. */
+  async tokenTags(collection) {
+    const adapter = this.app.vault.adapter;
+    const path = collection ? atlas.collectionFile(collection) : null;
+    try {
+      return path && (await adapter.exists(path)) ? atlas.tokenTags(await adapter.read(path)) : [];
+    } catch (error) {
+      console.error(`[ATM] Could not read ${path}`, error);
+      return [];
+    }
+  }
+
   /** Where a token's record lies now: the user may have moved the token to another collection in Atlas. */
   async recordOf(id, expected) {
     const adapter = this.app.vault.adapter;
@@ -283,12 +295,14 @@ module.exports = (obsidian) => class Store {
       await this.moveFile(current, imagePath);
     }
     await this.write(imagePath, data);
-    const token = { id, name: recipe.name, tags: recipe.tags, collection: recipe.collection, imagePath, size: recipe.size, playerCharacter: recipe.playerCharacter, createdAt: recipe.createdAt };
+    // Spelled as the collection registers them, or Atlas would not count the token under its tags
+    const tags = atlas.matchTags(recipe.tags, await this.tokenTags(recipe.collection));
+    const token = { id, name: recipe.name, tags, collection: recipe.collection, imagePath, size: recipe.size, playerCharacter: recipe.playerCharacter, createdAt: recipe.createdAt };
     const record = found && found.record ? atlas.editedRecord(found.record, token, now) : atlas.tokenRecord(token, now);
     const path = atlas.recordPath(recipe.collection, id);
     if (found) await this.moveFile(found.path, path);
     await this.write(path, atlas.serialize(record));
-    const kept = { ...recipe, folder, tokenId: id, imagePath, collection: record.collection, createdAt: record.createdAt, usedAt: now };
+    const kept = { ...recipe, tags, folder, tokenId: id, imagePath, collection: record.collection, createdAt: record.createdAt, usedAt: now };
     this.recipes = { ...this.recipes, [id]: kept };
     this.folders = tokens.withFolder(this.folders, kept.folder);
     this.lastCollection = record.collection;

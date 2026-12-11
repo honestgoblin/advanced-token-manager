@@ -4,7 +4,6 @@
  */
 const { isPlain, MIN_ZOOM, MAX_ZOOM } = require('./recipe.js');
 const atlas = require('./atlasFiles.js');
-const library = require('./libraryModel.js');
 const { folderOf } = require('./tokenModel.js');
 
 /** Atlas' token sizes, as the size multiplier a record stores. */
@@ -128,6 +127,39 @@ function steps(obsidian, parts, studio) {
     host.createEl('p', { text: 'Atlas draws a token inside its square. What rises over the frame needs room in that square, so the frame of a cutout token is drawn a little smaller than a token without one.', cls: 'atm-studio__hint' });
   }
 
+  /**
+   * The token's tags: a field for typing them, and the tags the chosen collection registers in Atlas
+   * to switch on and off. A typed tag the collection lacks is kept on the token; Atlas lists the token
+   * under it once the user makes a tag of that name in the asset manager.
+   */
+  function tags(host, registered) {
+    const words = registered.length === 0 ? 'This collection has no tags for tokens in Atlas yet. Type tags with commas between them.' : 'Choose from the collection\'s tags in Atlas, or type tags with commas between them.';
+    const row = new Setting(host).setName('Tags');
+    let field = null;
+    const chips = new Map();
+    // The chips and the note follow the tags as they are typed, without drawing the step again: that would take the field away from under the user
+    const show = () => {
+      const carried = studio.recipe.tags;
+      const unknown = carried.filter((tag) => !registered.some((name) => atlas.isTag(tag, name)));
+      row.setDesc(unknown.length === 0 ? words : `${words} Atlas lists the token under ${unknown.map((tag) => `"${tag}"`).join(', ')} once you make a tag of that name in its asset manager.`);
+      for (const [name, chip] of chips) {
+        const on = carried.some((tag) => atlas.isTag(tag, name));
+        chip.classList.toggle('is-on', on);
+        chip.setAttribute('aria-pressed', String(on));
+      }
+    };
+    row.addText((text) => { field = text; text.setValue(studio.recipe.tags.join(', ')).onChange((value) => { studio.recipe.tags = atlas.tagsOf(value); show(); }); });
+    if (registered.length > 0) {
+      const group = host.createDiv({ cls: 'atm-library__tags atm-studio__tags', attr: { role: 'group', 'aria-label': 'Atlas\' tags in this collection' } });
+      for (const name of registered) {
+        const chip = group.createEl('button', { text: name, cls: 'atm-chip', attr: { type: 'button' } });
+        chip.addEventListener('click', () => { studio.recipe.tags = atlas.toggleTag(studio.recipe.tags, name); field.setValue(studio.recipe.tags.join(', ')); show(); });
+        chips.set(name, chip);
+      }
+    }
+    show();
+  }
+
   function finish(host) {
     heading(host, 'Finish', studio.editing ? 'Saving draws the token again; tokens of it already on maps show the new picture.' : 'The token goes into Atlas\' asset manager, in the collection you choose.');
     if (studio.adopting && studio.start.token.ring) host.createEl('p', { text: 'Atlas draws its own ring around this token now. Saving switches that ring off, here and on closed maps: the token\'s picture is all that shows from then on.', cls: 'atm-studio__hint' });
@@ -137,7 +169,6 @@ function steps(obsidian, parts, studio) {
       for (const [value, label] of SIZES) dropdown.addOption(value, label);
       dropdown.setValue(String(SIZES.some(([value]) => Number(value) === recipe.size) ? recipe.size : 1)).onChange((value) => { studio.recipe.size = Number(value); });
     });
-    new Setting(host).setName('Tags').setDesc('Atlas\' tags for the token, with commas between them.').addText((text) => text.setValue(recipe.tags.join(', ')).onChange((value) => { studio.recipe.tags = library.tagsOf(value); }));
     const known = studio.collections.includes(recipe.collection);
     const collection = new Setting(host).setName(studio.editing ? 'Collection' : 'Add to collection');
     if (studio.editing) collection.setDesc('Choosing another moves the token there in Atlas\' asset manager.');
@@ -149,6 +180,7 @@ function steps(obsidian, parts, studio) {
     if (!known) {
       new Setting(host).setName('New collection\'s name').addText((text) => text.setValue(recipe.collection).onChange((value) => { studio.recipe.collection = atlas.collectionName(value) || ''; }));
     }
+    tags(host, known ? studio.atlasTags.get(recipe.collection) || [] : []);
     const { folders } = studio.store;
     const filed = !studio.namingFolder && (recipe.folder === '' || folders.includes(recipe.folder));
     new Setting(host).setName('Folder').setDesc('The token\'s folder here and in Atlas\' asset manager.').addDropdown((dropdown) => {

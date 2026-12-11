@@ -60,6 +60,44 @@ describe('a studio token\'s record file', () => {
   });
 });
 
+describe('a token\'s tags and the tags its collection registers in Atlas', () => {
+  // A collection's file as Atlas 0.23.0 writes it: tags keyed by group and id, beside settings ATM leaves alone
+  const collectionFile = JSON.stringify({ format: 1, uid: 'c709', version: 1, tags: {
+    'tokens:party-member': { id: 'party-member', name: 'Party Member', group: 'tokens' },
+    'tokens:boss': { id: 'boss', name: 'Boss', group: 'tokens' },
+    'maps:cave': { id: 'cave', name: 'Cave', group: 'maps' },
+    old: { id: 'old', name: 'Old' },
+  }, settings: { conditions: [] } });
+
+  it('keeps a tag\'s capitals, typed or stored, and takes the same tag once', () => {
+    expect(atlas.tagsOf('Party Member, boss ,, Boss')).toEqual(['Party Member', 'boss']);
+    expect(atlas.tagsOf(['Monster', 7, ' ', 'monster'])).toEqual(['Monster']);
+    expect(atlas.tokenRecord({ ...token, tags: ['Party Member'] }, 1000).tags).toEqual(['Party Member']);
+    expect(recipes.readRecipe({ source: 'x.png', tags: ['Party Member'] })!.tags).toEqual(['Party Member']);
+  });
+
+  it('reads the tags a collection registers for tokens, not those for maps, and none from a file that holds none', () => {
+    expect(atlas.collectionFile('Nimble')).toBe('atlas-vtt/collections/Nimble/collection.json');
+    expect(atlas.tokenTags(collectionFile)).toEqual(['Boss', 'Old', 'Party Member']);
+    expect(atlas.tokenTags('{"uid":"c709"}')).toEqual([]);
+    expect(atlas.tokenTags('{"tags":["Boss"]}')).toEqual([]);
+    expect(atlas.tokenTags('not json')).toEqual([]);
+  });
+
+  it('spells a token\'s tags as the collection registers them, by name in any capitals or by Atlas\' id, and keeps the others', () => {
+    const registered = atlas.tokenTags(collectionFile);
+    expect(atlas.matchTags(['party member', 'Fire', 'boss'], registered)).toEqual(['Party Member', 'Fire', 'Boss']);
+    expect(atlas.matchTags(['party-member', 'Party Member'], registered)).toEqual(['Party Member']);
+    expect(atlas.matchTags(['Fire'], [])).toEqual(['Fire']);
+  });
+
+  it('switches a registered tag on and off on a token, however the token spelled it', () => {
+    expect(atlas.toggleTag(['Fire'], 'Party Member')).toEqual(['Fire', 'Party Member']);
+    expect(atlas.toggleTag(['Fire', 'party member'], 'Party Member')).toEqual(['Fire']);
+    expect(atlas.toggleTag(['party-member'], 'Party Member')).toEqual([]);
+  });
+});
+
 describe('a token Atlas holds and ATM did not make', () => {
   const record = { format: 1, id: 'token-9-orc001', type: 'token', name: 'Orc', tags: ['Orc', 'brute'], collection: 'QA', createdAt: 50, modifiedAt: 60, imagePath: 'atlas-vtt/collections/QA/tokens/Monsters/Orcs/Orc_9_orc001.webp', size: 1.5, statblockPath: 'Monsters/Orc.md' };
 
