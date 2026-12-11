@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadAtm } from './standIn';
+import { installElementHelpers, loadAtm } from './standIn';
 
 // Advanced Token Manager's studio draws a token into one picture on a canvas.
+
+// The studio makes its canvases in Obsidian's `activeDocument`
+installElementHelpers();
 
 interface Composed { canvas: HTMLCanvasElement; frameShare: number; side: number }
 interface Compose {

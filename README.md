@@ -1,5 +1,9 @@
 # Advanced Token Manager
 
+Advanced Token Manager is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online. For help, [open an issue](https://github.com/honestgoblin/advanced-token-manager/issues).
+
+<a href="https://atlas-vtt.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://atlas-vtt.dev/brand/compatible-with-atlas-vtt-dark.svg"><img src="https://atlas-vtt.dev/brand/compatible-with-atlas-vtt-light.svg" alt="Compatible with Atlas VTT" height="28"></picture></a>
+
 A token studio for [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt), the virtual tabletop for Obsidian. It takes a picture to a finished token in one of your Atlas collections, and keeps the recipe so that you can change the token later.
 
 Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed and enabled, and Obsidian 1.8.7 or newer on desktop.
@@ -20,9 +24,9 @@ Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed
 
 ## Install
 
-Until ATM is in Obsidian's community plugins, install it with BRAT or by hand.
+ATM is in Obsidian's community plugins.
 
-**With BRAT:** install the community plugin BRAT, open **Settings → BRAT → Add beta plugin**, and give it this repository's address. Then enable **Advanced Token Manager** under **Settings → Community plugins**.
+**In Obsidian:** open **Settings → Community plugins → Browse**, search for **Advanced Token Manager**, and select **Install**, then **Enable**. Or open [its page in the community directory](https://community.obsidian.md/plugins/advanced-token-manager) and select **Add to Obsidian**.
 
 **By hand:** download `main.js`, `manifest.json` and `styles.css` from a release and place them in `<your vault>/.obsidian/plugins/advanced-token-manager/`. Then enable the plugin.
 
