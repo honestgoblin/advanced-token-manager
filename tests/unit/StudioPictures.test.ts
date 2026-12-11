@@ -148,6 +148,24 @@ describe('the brush that corrects background removal', () => {
     expect([maskAt(30, 32), maskAt(31, 33), maskAt(34, 32)]).toEqual([brush.REMOVE, brush.REMOVE, brush.KEEP]);
   });
 
+  it('fills what the keep strokes close in, and leaves the outside and an open outline alone', () => {
+    const maskAt = (mask: Uint8Array, x: number, y: number): number => mask[y * SIDE + x]!;
+    // A square outline that comes round to itself, with a dab of remove inside it
+    const square = [line('keep', [20, 20], [44, 20], 0.05), line('keep', [44, 20], [44, 44], 0.05), line('keep', [44, 44], [20, 44], 0.05), line('keep', [20, 44], [20, 20], 0.05)];
+    const closed = brush.maskOf([...square, dab('remove', 32, 32, 0.08)], SIDE, SIDE, true)!;
+    expect([maskAt(closed, 26, 26), maskAt(closed, 38, 38), maskAt(closed, 32, 32)]).toEqual([brush.KEEP, brush.KEEP, brush.REMOVE]);
+    expect([maskAt(closed, 5, 5), maskAt(closed, 55, 32)]).toEqual([0, 0]);
+    // The same outline with a side missing is open, and so is every outline while the fill is off
+    expect(maskAt(brush.maskOf(square.slice(0, 3), SIDE, SIDE, true)!, 32, 32)).toBe(0);
+    expect(maskAt(brush.maskOf(square, SIDE, SIDE)!, 32, 32)).toBe(0);
+    // An outline that starts and ends on the picture's lower edge closes with that edge, as around a figure cut off at the waist
+    const arch = brush.maskOf([line('keep', [20, 63], [20, 24], 0.05), line('keep', [20, 24], [44, 24], 0.05), line('keep', [44, 24], [44, 63], 0.05)], SIDE, SIDE, true)!;
+    expect([maskAt(arch, 32, 40), maskAt(arch, 32, 62), maskAt(arch, 5, 40), maskAt(arch, 32, 5)]).toEqual([brush.KEEP, brush.KEEP, 0, 0]);
+    // A stroke from side to side parts the picture in two halves, neither of which is closed in
+    const across = brush.maskOf([line('keep', [0, 32], [63, 32], 0.05)], SIDE, SIDE, true)!;
+    expect([maskAt(across, 32, 10), maskAt(across, 32, 54)]).toEqual([0, 0]);
+  });
+
   it('keeps a pale part of the figure that removal would take, and still clears the background around it', () => {
     const plain = removal.removeBackground(withShield, SIDE, SIDE, 24);
     expect(alphaAt(plain, 54, 32)).toBe(0);
@@ -189,8 +207,8 @@ describe('the brush that corrects background removal', () => {
   it('belongs to the token\'s recipe, and a recipe from before the brush has none', () => {
     const base = { source: 'ATM/sources/orc.png', name: 'Orc' };
     const stroke = { mode: 'keep', size: 0.06, points: [0.2, 0.3, 0.4, 0.5] };
-    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30, enclosed: true, strokes: [stroke, { mode: 'nonsense' }] } })!.removeBackground).toEqual({ tolerance: 30, enclosed: true, strokes: [stroke] });
-    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30 } })!.removeBackground).toEqual({ tolerance: 30, enclosed: false, strokes: [] });
+    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30, enclosed: true, strokes: [stroke, { mode: 'nonsense' }] } })!.removeBackground).toEqual({ tolerance: 30, enclosed: true, fill: false, strokes: [stroke] });
+    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30 } })!.removeBackground).toEqual({ tolerance: 30, enclosed: false, fill: false, strokes: [] });
     expect(recipes.readRecipe(base)!.removeBackground).toBeNull();
     expect(recipes.isPlain(recipes.readRecipe({ ...base, removeBackground: { strokes: [stroke] } })!)).toBe(false);
   });

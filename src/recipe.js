@@ -43,6 +43,9 @@ function frameOf(value) {
   return color ? { id: value.id, color } : { id: value.id };
 }
 
+/** How much removal takes until the user says otherwise. */
+const DEFAULT_TOLERANCE = 24;
+
 function newRecipe() {
   return { name: '', tags: [], size: 1, playerCharacter: false, collection: '', folder: '', source: '', removeBackground: null, art: placementOf(null), backdrop: null, frame: null, cutout: null };
 }
@@ -59,7 +62,7 @@ function readRecipe(value) {
     collection: typeof value.collection === 'string' ? value.collection : '',
     folder: folderOf(value.folder),
     source: value.source,
-    removeBackground: value.removeBackground && typeof value.removeBackground === 'object' ? { tolerance: clamp(value.removeBackground.tolerance, 4, 80, 24), enclosed: value.removeBackground.enclosed === true, strokes: readStrokes(value.removeBackground.strokes) } : null,
+    removeBackground: value.removeBackground && typeof value.removeBackground === 'object' ? { tolerance: clamp(value.removeBackground.tolerance, 4, 80, DEFAULT_TOLERANCE), enclosed: value.removeBackground.enclosed === true, fill: value.removeBackground.fill === true, strokes: readStrokes(value.removeBackground.strokes) } : null,
     art: placementOf(value.art),
     backdrop: backdropOf(value.backdrop),
     frame: frameOf(value.frame),
@@ -130,4 +133,4 @@ function layout(opening, over) {
   return { side: half * 2, frame, frameShare: frame / (half * 2) };
 }
 
-module.exports = { STAGE, ART_UNDERLAP, MIN_ZOOM, MAX_ZOOM, newRecipe, readRecipe, recipeFromRecord, placementOf, isPlain, artBox, frameWidth, layout };
+module.exports = { DEFAULT_TOLERANCE, STAGE, ART_UNDERLAP, MIN_ZOOM, MAX_ZOOM, newRecipe, readRecipe, recipeFromRecord, placementOf, isPlain, artBox, frameWidth, layout };

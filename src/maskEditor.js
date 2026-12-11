@@ -1,7 +1,8 @@
 /*
- * The brush's window: the picture with its background taken off, and a brush to correct that. The
- * user paints "keep" over a part of the figure the removal ate, or "remove" over background it
- * left, and sees the picture made again after every stroke. The strokes are kept as `brushMask.js`
+ * The brush's window: the picture with what removal keeps marked green and what it takes marked red,
+ * the removal's own settings, and a brush to correct it. The user paints "keep" over a part of the
+ * figure the removal ate, or "remove" over background it left, and sees the marks made again after
+ * every stroke; a preview shows the picture as it will be, on a light or a dark ground. The strokes are kept as `brushMask.js`
  * describes them and go back to the studio on "Use these strokes".
  *
  * The picture is worked on here at no more than `SIDE` pixels, so that it is made again at once;
@@ -10,14 +11,21 @@
 const removal = require('./backgroundRemoval.js');
 const brush = require('./brushMask.js');
 const compose = require('./compose.js');
+const navigation = require('./viewNavigation.js');
 
 const SIDE = 640;
 const ZOOM_STEP = 1.5;
-const WHEEL_STEP = 1.15;
 const MAX_ZOOM = 6;
 /** The well's padding in pixels, as `styles.css` sets it. */
 const WELL_PAD = 8;
-const TINT = { keep: 'rgba(40, 170, 90, 0.45)', remove: 'rgba(210, 50, 50, 0.45)' };
+/** The stroke being painted. */
+const TINT = { keep: 'rgba(40, 190, 90, 0.5)', remove: 'rgba(225, 45, 45, 0.5)' };
+/**
+ * The marks, as red, green, blue and opacity. What removal found by itself: the subject in blue,
+ * the background in red. What the user painted, and what was filled from it: kept in green, removed
+ * in a stronger red.
+ */
+const MARK = { subject: [50, 120, 235, 105], background: [215, 55, 55, 95], keep: [40, 190, 90, 135], remove: [225, 45, 45, 150] };
 
 module.exports = (obsidian) => {
   const { Modal, Notice, Setting } = obsidian;
@@ -25,8 +33,8 @@ module.exports = (obsidian) => {
   class MaskEditor extends Modal {
     /**
      * `ask.name` says whose picture; `ask.picture` is the source picture, anything a canvas draws;
-     * `ask.tolerance` and `ask.enclosed` are the removal's settings; `ask.strokes` the strokes it
-     * has; `ask.save(strokes)` keeps them.
+     * `ask.tolerance` and `ask.enclosed` are the removal's settings, which can be changed here;
+     * `ask.strokes` the strokes it has; `ask.save({ tolerance, enclosed, strokes })` keeps them all.
      */
     constructor(app, ask) {
       super(app);
@@ -34,7 +42,12 @@ module.exports = (obsidian) => {
       this.strokes = brush.readStrokes(ask.strokes);
       this.mode = 'keep';
       this.size = 0.06;
-      this.showStrokes = true;
+      this.tolerance = ask.tolerance;
+      this.enclosed = ask.enclosed === true;
+      this.fill = ask.fill === true;
+      /** False shows what is kept and what is taken, marked on the whole picture; true shows the picture as it will be. */
+      this.previewing = false;
+      this.ground = 'dark';
       this.painting = null;
       this.zoom = 1;
       this.pointer = null;
@@ -42,7 +55,7 @@ module.exports = (obsidian) => {
 
     onOpen() {
       this.modalEl.addClass('atm-mask-modal');
-      this.titleEl.setText(`Brush: ${this.ask.name}`);
+      this.titleEl.setText(`Remove the background: ${this.ask.name}`);
       const { picture } = this.ask;
       const scale = Math.min(1, SIDE / Math.max(picture.width, picture.height));
       this.width = Math.max(1, Math.round(picture.width * scale));
@@ -52,6 +65,17 @@ module.exports = (obsidian) => {
       const panes = this.contentEl.createDiv({ cls: 'atm-mask__panes' });
       // The tools stand beside the picture, so that all of it shows without scrolling
       const side = panes.createDiv({ cls: 'atm-mask__side' });
+      const part = (number, name, words) => {
+        const head = side.createDiv({ cls: 'atm-mask__part' });
+        head.createSpan({ text: String(number), cls: 'atm-studio__number' });
+        head.createSpan({ text: name });
+        side.createEl('p', { text: words, cls: 'atm-studio__hint' });
+      };
+
+      part(1, 'Detect the background', 'Found by itself: the background is marked red, the subject blue.');
+      new Setting(side).setName('How much to take').setDesc('Higher takes more of the pale edge. It never takes what is painted green.').addSlider((slider) => slider.setLimits(4, 80, 1).setValue(this.tolerance).setDynamicTooltip().onChange((tolerance) => { this.tolerance = tolerance; this.make(); }));
+
+      part(2, 'Adjust with the brush', 'Red removes. Green keeps and locks: nothing takes what is green, and removal does not pass it.');
       const tools = side.createDiv({ cls: 'atm-mask__tools' });
       this.modes = {};
       for (const [mode, label] of [['keep', 'Keep'], ['remove', 'Remove']]) {
@@ -63,6 +87,13 @@ module.exports = (obsidian) => {
       this.clearButton = tools.createEl('button', { text: 'Clear all', attr: { type: 'button' } });
       this.clearButton.addEventListener('click', () => { this.strokes = []; this.make(); });
       new Setting(side).setName('Brush size').addSlider((slider) => slider.setLimits(brush.MIN_SIZE, 0.2, 0.005).setValue(this.size).onChange((size) => { this.size = size; this.ringAt(null); }));
+      new Setting(side).setName('Fill closed shapes').setDesc('A green outline that closes, or that starts and ends on one edge of the picture, is filled green.').addToggle((toggle) => toggle.setValue(this.fill).onChange((fill) => { this.fill = fill; this.make(); }));
+      this.state = side.createEl('p', { cls: 'atm-studio__hint atm-mask__state' });
+
+      part(3, 'Fine-tune', 'Background the figure closes in, between an arm and the body, stays unless it is taken here or painted red.');
+      new Setting(side).setName('Remove closed-in patches').setDesc('May take pale parts of the figure with it; paint those green.').addToggle((toggle) => toggle.setValue(this.enclosed).onChange((enclosed) => { this.enclosed = enclosed; this.make(); }));
+
+      side.createDiv({ text: 'View', cls: 'atm-mask__part' });
       const zoom = side.createDiv({ cls: 'atm-mask__zoom', attr: { role: 'group', 'aria-label': 'Zoom' } });
       this.outButton = zoom.createEl('button', { text: '−', attr: { type: 'button', 'aria-label': 'Zoom out' } });
       this.zoomText = zoom.createSpan({ cls: 'atm-mask__zoomed' });
@@ -71,17 +102,20 @@ module.exports = (obsidian) => {
       this.outButton.addEventListener('click', () => this.zoomTo(this.zoom / ZOOM_STEP));
       this.inButton.addEventListener('click', () => this.zoomTo(this.zoom * ZOOM_STEP));
       this.fitButton.addEventListener('click', () => this.zoomTo(1));
-      new Setting(side).setName('Show the strokes').setDesc('Green is kept, red is removed.').addToggle((toggle) => toggle.setValue(true).onChange((on) => { this.showStrokes = on; this.draw(); }));
-      this.state = side.createEl('p', { cls: 'atm-studio__hint atm-mask__state' });
-      side.createEl('p', { text: 'Paint over a part of the figure that went missing to keep it, or over background that stayed to remove it. A keep stroke is also a wall: removal does not pass it. Zoomed in, scroll to move over the picture.', cls: 'atm-studio__hint' });
+      new Setting(side).setName('Preview').setDesc('The picture as it will be, without the marks.').addToggle((toggle) => toggle.setValue(false).onChange((on) => { this.previewing = on; this.draw(); }));
+      new Setting(side).setName('Light ground').setDesc('What shows behind see-through parts, in this window only.').addToggle((toggle) => toggle.setValue(false).onChange((light) => { this.ground = light ? 'light' : 'dark'; this.markGround(); }));
+      side.createEl('p', { text: 'The wheel or a pinch zooms; two fingers on a touchpad, or a drag with the right button, move over the picture.', cls: 'atm-studio__hint' });
 
       this.well = panes.createDiv({ cls: 'atm-mask__well' });
       this.sheet = this.well.createDiv({ cls: 'atm-mask__sheet' });
-      this.canvas = this.sheet.createEl('canvas', { cls: 'atm-mask__canvas', attr: { 'aria-label': 'The picture without its background. Paint on it with the brush.' } });
+      this.canvas = this.sheet.createEl('canvas', { cls: 'atm-mask__canvas', attr: { 'aria-label': 'The picture, with the subject in blue, what is locked in green and what comes off in red. Paint on it with the brush.' } });
       // The brush as it will paint: a circle of the brush's size, where the pointer is
       this.ring = this.sheet.createDiv({ cls: 'atm-mask__ring atm-hidden' });
       this.canvas.width = this.width;
       this.canvas.height = this.height;
+      this.marks = compose.canvasOf(this.width, this.height);
+      this.source = compose.canvasOf(this.width, this.height);
+      this.source.context.putImageData(this.pixels, 0, 0);
       this.context = this.canvas.getContext('2d');
       this.canvas.addEventListener('pointerdown', (event) => this.press(event));
       this.canvas.addEventListener('pointermove', (event) => { this.ringAt(event); this.move(event); });
@@ -89,12 +123,8 @@ module.exports = (obsidian) => {
       this.canvas.addEventListener('pointerleave', () => { if (!this.painting) this.ring.addClass('atm-hidden'); });
       this.canvas.addEventListener('pointerup', () => this.lift());
       this.canvas.addEventListener('pointercancel', () => this.lift());
-      // Ctrl or Cmd with the wheel, and a pinch on a trackpad, zoom; the wheel alone moves over the picture
-      this.well.addEventListener('wheel', (event) => {
-        if (!event.ctrlKey && !event.metaKey) return;
-        event.preventDefault();
-        this.zoomTo(this.zoom * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP));
-      }, { passive: false });
+      // The wheel and a pinch zoom, two fingers and a drag with the right button move: as on Atlas' map
+      this.unbind = navigation.navigate(this.well, this);
       const View = this.contentEl.ownerDocument.defaultView;
       if (View.ResizeObserver) {
         this.sized = new View.ResizeObserver(() => this.fit());
@@ -103,8 +133,9 @@ module.exports = (obsidian) => {
 
       new Setting(this.contentEl)
         .addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
-        .addButton((button) => button.setButtonText('Use these strokes').setCta().onClick(() => { this.ask.save(this.strokes); this.close(); }));
+        .addButton((button) => button.setButtonText('Apply').setCta().onClick(() => { this.ask.save({ tolerance: this.tolerance, enclosed: this.enclosed, fill: this.fill, strokes: this.strokes }); this.close(); }));
       this.fit();
+      this.markGround();
       this.mark();
       this.make();
     }
@@ -129,16 +160,12 @@ module.exports = (obsidian) => {
       this.ringAt(null);
     }
 
-    /** Zooms on the middle of what shows, so that the part being worked on stays in view. */
-    zoomTo(zoom) {
+    /** Zooms about `anchor`, a point of the screen, or about the middle of what shows. */
+    zoomTo(zoom, anchor) {
       const next = Math.min(MAX_ZOOM, Math.max(1, zoom));
       if (next === this.zoom) return;
-      const { well } = this;
-      const middle = [(well.scrollLeft + well.clientWidth / 2) / Math.max(1, well.scrollWidth), (well.scrollTop + well.clientHeight / 2) / Math.max(1, well.scrollHeight)];
-      this.zoom = next;
-      this.fit();
-      well.scrollLeft = middle[0] * well.scrollWidth - well.clientWidth / 2;
-      well.scrollTop = middle[1] * well.scrollHeight - well.clientHeight / 2;
+      navigation.zoomAbout(this.well, this.canvas, anchor, () => { this.zoom = next; this.fit(); });
+      if (anchor) this.ringAt({ clientX: anchor[0], clientY: anchor[1] });
     }
 
     /**
@@ -160,6 +187,11 @@ module.exports = (obsidian) => {
       this.ring.style.left = `${this.pointer[0]}px`;
       this.ring.style.top = `${this.pointer[1]}px`;
       this.ring.removeClass('atm-hidden');
+    }
+
+    markGround() {
+      this.well.toggleClass('is-light', this.ground === 'light');
+      this.well.toggleClass('is-dark', this.ground === 'dark');
     }
 
     /** Where a pointer is on the picture, as shares of its width and height. */
@@ -192,20 +224,43 @@ module.exports = (obsidian) => {
       this.make();
     }
 
-    /** Takes the background off again with the strokes as they are, and draws the result. */
+    /** Takes the background off again with the settings and strokes as they are, marks what that kept and took, and draws. */
     make() {
-      const cleared = removal.removeBackground(this.pixels.data, this.width, this.height, this.ask.tolerance, this.ask.enclosed, brush.maskOf(this.strokes, this.width, this.height));
+      const mask = brush.maskOf(this.strokes, this.width, this.height, this.fill);
+      const cleared = removal.removeBackground(this.pixels.data, this.width, this.height, this.tolerance, this.enclosed, mask);
       this.result = new ImageData(cleared, this.width, this.height);
+      // Every pixel of the picture is marked: by the brush where it was painted or filled, else as subject or background by how much of it stayed
+      const marks = this.marks.context.createImageData(this.width, this.height);
+      const from = this.pixels.data;
+      for (let at = 0; at < from.length; at += 4) {
+        if (from[at + 3] === 0) continue;
+        const painted = mask ? mask[at / 4] : 0;
+        const found = painted === brush.KEEP ? MARK.keep : painted === brush.REMOVE ? MARK.remove : cleared[at + 3] * 2 >= from[at + 3] ? MARK.subject : MARK.background;
+        marks.data[at] = found[0];
+        marks.data[at + 1] = found[1];
+        marks.data[at + 2] = found[2];
+        marks.data[at + 3] = found[3];
+      }
+      this.marks.context.putImageData(marks, 0, 0);
       this.undoButton.disabled = this.strokes.length === 0;
       this.clearButton.disabled = this.strokes.length === 0;
       this.state.setText(this.strokes.length === 0 ? 'No stroke yet.' : `${this.strokes.length} stroke${this.strokes.length === 1 ? '' : 's'}.`);
       this.draw();
     }
 
+    /**
+     * Draws the whole picture with its marks, or, in the preview, the picture as it will be. The
+     * stroke being painted shows in both.
+     */
     draw() {
       const { context } = this;
-      context.putImageData(this.result, 0, 0);
-      const strokes = [...(this.showStrokes ? this.strokes : []), ...(this.painting ? [this.painting] : [])];
+      if (this.previewing) context.putImageData(this.result, 0, 0);
+      else {
+        context.clearRect(0, 0, this.width, this.height);
+        context.drawImage(this.source.canvas, 0, 0);
+        context.drawImage(this.marks.canvas, 0, 0);
+      }
+      const strokes = this.painting ? [this.painting] : [];
       context.lineCap = 'round';
       context.lineJoin = 'round';
       for (const stroke of strokes) {
@@ -222,6 +277,7 @@ module.exports = (obsidian) => {
 
     onClose() {
       if (this.sized) this.sized.disconnect();
+      if (this.unbind) this.unbind();
       this.contentEl.empty();
     }
   }

@@ -8,12 +8,13 @@
  *
  * Obsidian's `require` is not Node's, which loads this file: what it needs of Obsidian is handed in.
  */
+const navigation = require('./viewNavigation.js');
+
 const SVG = 'http://www.w3.org/2000/svg';
 const TWICE_MS = 350;
 const STEP = 0.01;
 const LONG_STEP = 0.05;
 const ZOOM_STEP = 1.5;
-const WHEEL_STEP = 1.15;
 const MAX_ZOOM = 6;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -87,7 +88,7 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       this.make(result, 'div', 'atm-cutout__label', 'On the map');
       this.shown = this.make(result, 'div', 'atm-cutout__shown');
 
-      this.make(this.contentEl, 'p', 'atm-cutout__hint', 'Pull the corners around what should show over the ring; the rest stays behind it. The dashed circle is the token\'s disc. Press the outline to add a corner, press a corner twice to remove it, pull inside the area to move it all. Zoomed in, scroll to move over the art.');
+      this.make(this.contentEl, 'p', 'atm-cutout__hint', 'Pull the corners around what should show over the ring; the rest stays behind it. The dashed circle is the token\'s disc. Press the outline to add a corner, press a corner twice to remove it, pull inside the area to move it all. The wheel or a pinch zooms; two fingers on a touchpad, or a drag with the right button, move over the art.');
 
       const buttons = this.make(this.contentEl, 'div', 'atm-cutout__buttons');
       this.make(buttons, 'button', '', 'Reset visible area').addEventListener('click', () => this.change(this.start));
@@ -101,12 +102,8 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       this.outButton.addEventListener('click', () => this.zoomTo(this.zoom / ZOOM_STEP));
       this.inButton.addEventListener('click', () => this.zoomTo(this.zoom * ZOOM_STEP));
       this.fitButton.addEventListener('click', () => this.zoomTo(1));
-      // Ctrl or Cmd with the wheel, and a pinch on a trackpad, zoom; the wheel alone moves over the art
-      this.view.addEventListener('wheel', (event) => {
-        if (!event.ctrlKey && !event.metaKey) return;
-        event.preventDefault();
-        this.zoomTo(this.zoom * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP));
-      }, { passive: false });
+      // The wheel and a pinch zoom, two fingers and a drag with the right button move: as on Atlas' map
+      this.unbind = navigation.navigate(this.view, this);
       this.make(buttons, 'span', 'atm-cutout__gap');
       this.make(buttons, 'button', '', 'Cancel').addEventListener('click', () => this.close());
       this.make(buttons, 'button', 'mod-cta', 'Save cutout').addEventListener('click', () => {
@@ -123,23 +120,22 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       this.change(this.points);
     }
 
-    /** Zooms on the middle of what shows. The corners keep their size on screen, so a zoom makes them finer to place. */
-    zoomTo(zoom) {
+    /** Zooms about `anchor`, a point of the screen, or about the middle of what shows. The corners keep their size on screen, so a zoom makes them finer to place. */
+    zoomTo(zoom, anchor) {
       const next = Math.min(MAX_ZOOM, Math.max(1, zoom));
-      const { view } = this;
-      const middle = [(view.scrollLeft + view.clientWidth / 2) / Math.max(1, view.scrollWidth), (view.scrollTop + view.clientHeight / 2) / Math.max(1, view.scrollHeight)];
-      this.zoom = next;
-      this.well.style.width = `${next * 100}%`;
+      navigation.zoomAbout(this.view, this.well, anchor, () => {
+        this.zoom = next;
+        this.well.style.width = `${next * 100}%`;
+      });
       this.zoomText.textContent = `${Math.round(next * 100)}%`;
       this.outButton.disabled = next <= 1;
       this.fitButton.disabled = next <= 1;
       this.inButton.disabled = next >= MAX_ZOOM;
-      view.scrollLeft = middle[0] * view.scrollWidth - view.clientWidth / 2;
-      view.scrollTop = middle[1] * view.scrollHeight - view.clientHeight / 2;
     }
 
     onClose() {
       this.drawn++;
+      if (this.unbind) this.unbind();
       this.contentEl.replaceChildren();
     }
 

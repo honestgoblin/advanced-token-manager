@@ -11,7 +11,7 @@ Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed
 ## What it does
 
 - **Picture.** Drop a picture, choose a file, or right-click an image in your vault. PNG, JPEG, WebP, GIF, WebM and MP4.
-- **Background.** Take a plain background off a picture, or lay a backdrop from your own library behind see-through art. Where a background fades into the figure and too much or too little comes off, paint over the picture with a brush: "keep" brings a part of the figure back and stops the removal there, "remove" takes what was left. The strokes are kept with the token, so they are there when you edit it.
+- **Background.** Take a plain background off a picture, or lay a backdrop from your own library behind see-through art. "Remove the background" opens a window that shows what ATM found: the background in red, the subject in blue. Where it got that wrong, paint over the picture with a brush: green keeps a part and locks it, so that nothing takes it and removal stops there; red removes. A green outline that closes is filled. A preview shows the result on a light or a dark ground. The settings and strokes are kept with the token, so they are there when you edit it.
 - **Frame.** Pick a frame from your library. Add your own frames with a name and tags, star your favourites, and give a grey frame any colour. Five frames come with ATM.
 - **Cutout.** Optional: draw which part of the figure rises over the frame.
 - **Finish.** Name, size, tags, folder, collection, and whether the token is a player character. The token appears in Atlas' asset manager a moment later.

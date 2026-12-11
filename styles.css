@@ -624,7 +624,7 @@
 }
 
 .atm-mask__side {
-  flex: 0 0 210px;
+  flex: 0 0 250px;
 }
 
 /* In the narrow column a row's control goes under its name. */
@@ -640,6 +640,45 @@
   width: 100%;
 }
 
+/* The head of one of the window's steps. */
+.atm-mask__part {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+}
+
+.atm-mask__part:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.atm-mask__part + .atm-studio__hint {
+  margin: var(--size-2-2) 0 var(--size-4-2);
+}
+
+/* The brush's two colours, as they mark the picture. */
+.atm-mask__tools [data-mode]::before {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  content: "";
+}
+
+.atm-mask__tools [data-mode="keep"]::before {
+  background: rgb(40, 190, 90);
+}
+
+.atm-mask__tools [data-mode="remove"]::before {
+  background: rgb(225, 45, 45);
+}
+
 .atm-mask__tools {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -652,7 +691,6 @@
   gap: var(--size-2-2);
   align-items: center;
   padding: var(--size-4-2) 0;
-  border-top: 1px solid var(--background-modifier-border);
 }
 
 .atm-mask__zoomed {
@@ -664,9 +702,9 @@
 
 /* As tall as the window allows, so that the whole picture shows; zoomed in, it scrolls. */
 .atm-mask__well {
-  display: grid;
+  /* The picture is centred by its own margins: centred by the well, a zoomed picture's top and left could not be scrolled to */
+  display: flex;
   flex: 1 1 320px;
-  place-items: center;
   box-sizing: border-box;
   height: max(260px, min(760px, 85vh - 230px));
   padding: 8px;
@@ -676,8 +714,25 @@
   background: repeating-conic-gradient(var(--background-modifier-border) 0% 25%, var(--background-primary) 0% 50%) 0 0 / 20px 20px;
 }
 
+/* The ground is chosen in the window, whatever the theme: pale things show on the dark one, dark things on the light one. */
+.atm-mask__well.is-dark {
+  background-image: repeating-conic-gradient(#2e2e2e 0% 25%, #1a1a1a 0% 50%);
+}
+
+.atm-mask__well.is-light {
+  background-image: repeating-conic-gradient(#d4d4d4 0% 25%, #fff 0% 50%);
+}
+
+/* The tools scroll by themselves when the window is low, so that the picture stays whole. */
+.atm-mask__side {
+  max-height: max(260px, min(760px, 85vh - 230px));
+  overflow-y: auto;
+}
+
 .atm-mask__sheet {
   position: relative;
+  flex: none;
+  margin: auto;
   overflow: hidden;
   line-height: 0;
 }
@@ -696,4 +751,11 @@
   box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+/* While the right button drags the view about. */
+.atm-mask__well.is-panning,
+.atm-mask__well.is-panning .atm-mask__canvas,
+.atm-cutout__view.is-panning {
+  cursor: grabbing;
 }

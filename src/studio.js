@@ -6,7 +6,7 @@
  * This file holds the window, what it knows about the token being made, and the making. The steps'
  * own controls are in `studioSteps.js`.
  */
-const { newRecipe, readRecipe, recipeFromRecord, isPlain, STAGE } = require('./recipe.js');
+const { newRecipe, readRecipe, recipeFromRecord, isPlain, STAGE, DEFAULT_TOLERANCE } = require('./recipe.js');
 const removal = require('./backgroundRemoval.js');
 const { defaultShape } = require('./cutoutShape.js');
 const compose = require('./compose.js');
@@ -161,8 +161,8 @@ module.exports = (obsidian, parts) => {
     makeArt() {
       const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
       if (this.recipe.removeBackground) {
-        const { tolerance, enclosed, strokes } = this.recipe.removeBackground;
-        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, tolerance, enclosed, brush.maskOf(strokes, this.pixels.width, this.pixels.height));
+        const { tolerance, enclosed, strokes, fill } = this.recipe.removeBackground;
+        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, tolerance, enclosed, brush.maskOf(strokes, this.pixels.width, this.pixels.height, fill));
         context.putImageData(new ImageData(cleared, this.pixels.width, this.pixels.height), 0, 0);
       } else {
         context.putImageData(this.pixels, 0, 0);
@@ -305,17 +305,20 @@ module.exports = (obsidian, parts) => {
       }).open();
     }
 
-    /** Opens the brush over the studio: the user paints what removal should keep and what it should take. */
+    /** Opens background removal over the studio: what it finds by itself, and the brush to correct that. Nothing changes until the user applies it. */
     paintMask() {
+      const removing = this.recipe.removeBackground;
       const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
       context.putImageData(this.pixels, 0, 0);
       new parts.MaskEditor(this.app, {
         name: this.recipe.name || 'Token',
         picture: canvas,
-        tolerance: this.recipe.removeBackground.tolerance,
-        enclosed: this.recipe.removeBackground.enclosed,
-        strokes: this.recipe.removeBackground.strokes || [],
-        save: (strokes) => { this.set({ removeBackground: { ...this.recipe.removeBackground, strokes } }); this.go(this.step); },
+        // A picture whose background is not being removed yet starts from what removal does by itself
+        tolerance: removing ? removing.tolerance : DEFAULT_TOLERANCE,
+        enclosed: removing ? removing.enclosed : false,
+        fill: removing ? removing.fill : true,
+        strokes: removing ? removing.strokes || [] : [],
+        save: (kept) => { this.set({ removeBackground: kept }); this.go(this.step); },
       }).open();
     }
 

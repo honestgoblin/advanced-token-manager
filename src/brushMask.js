@@ -69,11 +69,50 @@ function strokeOf(mode, size, points) {
 }
 
 /**
+ * Fills what the keep strokes close in. The parts of the mask that are not `KEEP` fall into areas
+ * the keep strokes part from each other. An area that touches no side of the picture, or one side
+ * only, is closed in: by an outline that comes round to itself, or by one that starts and ends on
+ * the same side, as around a figure the picture cuts off at the waist. Whatever in it was not
+ * painted becomes `KEEP`; a remove stroke inside it stays. An area that touches two sides or more
+ * is the outside, and is left.
+ */
+function fillClosed(mask, width, height) {
+  const size = width * height;
+  const seen = new Uint8Array(size);
+  const queue = new Int32Array(size);
+  for (let start = 0; start < size; start++) {
+    if (seen[start] || mask[start] === KEEP) continue;
+    let head = 0;
+    let tail = 0;
+    let sides = 0;
+    queue[tail++] = start;
+    seen[start] = 1;
+    while (head < tail) {
+      const at = queue[head++];
+      const x = at % width;
+      const y = (at - x) / width;
+      if (x === 0) sides |= 1;
+      if (x === width - 1) sides |= 2;
+      if (y === 0) sides |= 4;
+      if (y === height - 1) sides |= 8;
+      if (x > 0 && !seen[at - 1] && mask[at - 1] !== KEEP) { seen[at - 1] = 1; queue[tail++] = at - 1; }
+      if (x < width - 1 && !seen[at + 1] && mask[at + 1] !== KEEP) { seen[at + 1] = 1; queue[tail++] = at + 1; }
+      if (y > 0 && !seen[at - width] && mask[at - width] !== KEEP) { seen[at - width] = 1; queue[tail++] = at - width; }
+      if (y < height - 1 && !seen[at + width] && mask[at + width] !== KEEP) { seen[at + width] = 1; queue[tail++] = at + width; }
+    }
+    if ((sides & (sides - 1)) !== 0) continue;
+    for (let at = 0; at < tail; at++) if (mask[queue[at]] === 0) mask[queue[at]] = KEEP;
+  }
+  return mask;
+}
+
+/**
  * The strokes as a mask for a picture of `width` by `height` pixels: one byte a pixel, 0 where
  * nothing was painted, `KEEP` or `REMOVE` where a stroke lies. A later stroke paints over an
- * earlier one, as on paper. Null when there is no stroke.
+ * earlier one, as on paper. With `fill`, what the keep strokes close in is kept too, see
+ * `fillClosed`. Null when there is no stroke.
  */
-function maskOf(strokes, width, height) {
+function maskOf(strokes, width, height, fill) {
   if (!strokes || strokes.length === 0) return null;
   const mask = new Uint8Array(width * height);
   const stamp = (cx, cy, radius, value) => {
@@ -103,7 +142,7 @@ function maskOf(strokes, width, height) {
       fromY = toY;
     }
   }
-  return mask;
+  return fill && strokes.some((stroke) => stroke.mode === 'keep') ? fillClosed(mask, width, height) : mask;
 }
 
-module.exports = { KEEP, REMOVE, MIN_SIZE, MAX_SIZE, MAX_STROKES, MAX_POINTS, readStrokes, strokeOf, maskOf };
+module.exports = { fillClosed, KEEP, REMOVE, MIN_SIZE, MAX_SIZE, MAX_STROKES, MAX_POINTS, readStrokes, strokeOf, maskOf };

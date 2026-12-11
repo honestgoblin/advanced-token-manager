@@ -8,7 +8,7 @@ import { loadAtm, standInObsidian, standInPlugin, Vault } from './standIn';
 
 interface Store { recipes: Record<string, Recipe>; adoptedArt: () => string[]; takeRingsOff: (paths: string[]) => Promise<{ tokens: number; maps: number; open: string[] }> }
 interface Plugin { openStudio: (start?: object) => Promise<void>; openAtlasTokens: (only?: string) => Promise<void>; openConvert: () => Promise<void>; store: Store; openFiles: string[]; loadData: () => Promise<{ recipes: Record<string, Recipe>; frames: Array<{ name: string; tags: string[]; star: boolean; tint: boolean; opening: number }> }> }
-interface Recipe { removeBackground?: { strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | null }
+interface Recipe { removeBackground?: { tolerance: number; fill?: boolean; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | null }
 
 const SIDE = 400;
 
@@ -184,11 +184,17 @@ describe('the token studio', () => {
     await plugin.openStudio({ file: await fileOf(figure('#ffffff'), 'on white.png') });
     goTo('Background');
     expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
-    control<HTMLInputElement>('Remove the background', 'input').click();
+    // Removal is one button: it opens the window, and nothing is taken until that is applied
+    byText(control<HTMLElement>('Remove the background', '.setting-item-control'), 'button', 'Remove the background').click();
+    await vi.waitFor(() => expect(document.querySelector('.atm-mask-modal')).not.toBeNull());
+    expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
+    byText(document, '.atm-mask-modal button', 'Apply').click();
     const cleared = await shownToken();
     expect(pixel(cleared, 0.03, 0.03)[3]).toBe(0);
     expect(pixel(cleared, 0.5, 0.5)).toEqual([176, 30, 30, 255]);
     expect(byText(studio(), '.atm-studio__step', 'Background').textContent).toContain('Removed');
+    byText(control<HTMLElement>('Remove the background', '.setting-item-control'), 'button', 'Put it back').click();
+    expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
   });
 
   it('does not offer it for a picture that is see-through already', async () => {
@@ -218,6 +224,34 @@ describe('the token studio', () => {
     expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('150%');
     cutout.querySelector<HTMLElement>('button[aria-label="Zoom out"]')!.click();
     expect(cutout.querySelector<HTMLElement>('.atm-cutout__well')!.style.width).toBe('100%');
+    // As on Atlas' map: a notch of the mouse wheel zooms, two fingers on a touchpad do not, and the right button drags the view
+    const view = cutout.querySelector<HTMLElement>('.atm-cutout__view')!;
+    const turn = (init: WheelEventInit & { wheelDeltaY: number }): boolean => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 200, clientY: 200, ...init });
+      Object.defineProperty(event, 'wheelDeltaY', { value: init.wheelDeltaY });
+      Object.defineProperty(event, 'wheelDeltaX', { value: 0 });
+      view.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(turn({ deltaY: 30, wheelDeltaY: -90 })).toBe(false);
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('100%');
+    expect(turn({ deltaY: -4, wheelDeltaY: 120 })).toBe(true);
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('119%');
+    expect(turn({ deltaY: -50, wheelDeltaY: 150, ctrlKey: true })).toBe(true);
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('168%');
+    view.style.overflow = 'auto';
+    view.style.height = '200px';
+    view.style.width = '200px';
+    view.scrollLeft = 60;
+    view.scrollTop = 60;
+    const held = { button: 2, pointerId: 7, bubbles: true, cancelable: true };
+    view.dispatchEvent(new PointerEvent('pointerdown', { ...held, clientX: 100, clientY: 100 }));
+    view.dispatchEvent(new PointerEvent('pointermove', { ...held, clientX: 80, clientY: 70 }));
+    view.dispatchEvent(new PointerEvent('pointerup', { ...held, clientX: 80, clientY: 70 }));
+    expect([view.scrollLeft, view.scrollTop]).toEqual([80, 90]);
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    view.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
     byText(document, '.atm-cutout-modal button', 'Save cutout').click();
     await vi.waitFor(() => expect(byText(studio(), '.atm-studio__step', 'Cutout').textContent).toContain('Drawn'));
     await vi.waitFor(() => expect(studio().querySelector('.atm-studio__note')!.textContent).toMatch(/frame is drawn at \d\d%/));
@@ -775,27 +809,41 @@ describe('the brush for background removal', () => {
     for (let step = 1; step <= 8; step++) canvas.dispatchEvent(event('pointermove', [from[0] + (to[0] - from[0]) * step / 8, from[1] + (to[1] - from[1]) * step / 8]));
     canvas.dispatchEvent(event('pointerup', to));
   }
-  const brushRow = (): HTMLElement => studio().querySelector<HTMLElement>('.setting-item[data-name="Paint what to keep or remove"]')!;
+  const brushRow = (): HTMLElement => studio().querySelector<HTMLElement>('.setting-item[data-name="Remove the background"]')!;
 
   it('keeps what the user paints, shows the result at once, and is there again when the token is edited', async () => {
     const { plugin, notices } = await setUp();
     await plugin.openStudio({ file: await fileOf(withShield(), 'paladin.png') });
     goTo('Background');
-    expect(brushRow()).toBeNull();
-    control<HTMLInputElement>('Remove the background', 'input').click();
-    expect(pixel(await shownToken(), 0.82, 0.5)[3]).toBe(0);
-    expect(brushRow().textContent).toContain('Where the background fades into the figure');
+    expect(brushRow().textContent).toContain('ATM finds it, and a brush corrects');
 
-    byText(brushRow(), 'button', 'Open the brush').click();
+    byText(brushRow(), 'button', 'Remove the background').click();
     await vi.waitFor(() => expect(brushWindow()).not.toBeNull());
     const picture = brushWindow().querySelector<HTMLCanvasElement>('canvas')!;
-    expect(pixel(picture, 0.82, 0.5)[3]).toBe(0);
+    // The whole picture shows, the figure marked blue and the background, with the shield in it, marked red
+    const [figureRed, , figureBlue] = pixel(picture, 0.5, 0.5);
+    expect(pixel(picture, 0.5, 0.5)[3]).toBe(255);
+    expect(figureBlue).toBeGreaterThan(80);
+    expect(figureRed).toBeLessThan(170);
+    const ground = pixel(picture, 0.82, 0.3);
+    expect(ground[3]).toBe(255);
+    expect(ground[0]).toBeGreaterThan(ground[1] + 40);
+    expect(pixel(picture, 0.82, 0.5)[0]).toBeGreaterThan(pixel(picture, 0.82, 0.5)[1] + 40);
+    // The ground behind see-through parts is dark or light as chosen here
+    const well = brushWindow().querySelector<HTMLElement>('.atm-mask__well')!;
+    expect(well.classList.contains('is-dark')).toBe(true);
+    brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Light ground"] input')!.click();
+    expect(well.classList.contains('is-light')).toBe(true);
+    expect(well.classList.contains('is-dark')).toBe(false);
     expect(brushWindow().querySelector('[data-mode="keep"]')!.getAttribute('aria-pressed')).toBe('true');
     type(brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Brush size"] input')!, '0.14');
     paint([0.74, 0.5], [0.93, 0.5]);
     expect(brushWindow().querySelector('.atm-mask__state')!.textContent).toBe('1 stroke.');
-    // With the strokes hidden the picture itself shows: the shield is back, the background is not
-    brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Show the strokes"] input')!.click();
+    // The shield is marked green now: kept, and locked
+    expect(pixel(picture, 0.82, 0.5)[1]).toBeGreaterThan(pixel(picture, 0.82, 0.5)[0]);
+    expect(pixel(picture, 0.82, 0.5)[1]).toBeGreaterThan(pixel(picture, 0.82, 0.5)[2]);
+    // The preview shows the picture as it will be: the shield is back, the background is not
+    brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Preview"] input')!.click();
     expect(pixel(picture, 0.82, 0.5)).toEqual([250, 250, 250, 255]);
     expect(pixel(picture, 0.82, 0.3)[3]).toBe(0);
 
@@ -820,10 +868,12 @@ describe('the brush for background removal', () => {
     expect(pixel(picture, 0.5, 0.5)[3]).toBe(0);
     byText(brushWindow(), 'button', 'Undo').click();
     expect(pixel(picture, 0.5, 0.5)[3]).toBe(255);
-    byText(brushWindow(), 'button', 'Use these strokes').click();
+    // The removal's strength is set here too, and goes back to the studio with the strokes
+    type(brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="How much to take"] input')!, '30');
+    byText(brushWindow(), 'button', 'Apply').click();
 
     expect(brushWindow()).toBeNull();
-    expect(brushRow().textContent).toContain('1 brush stroke painted');
+    expect(brushRow().textContent).toContain('with 1 brush stroke');
     const shown = await shownToken();
     expect(pixel(shown, 0.82, 0.5)[3]).toBe(255);
     expect(pixel(shown, 0.03, 0.03)[3]).toBe(0);
@@ -833,13 +883,20 @@ describe('the brush for background removal', () => {
     await vi.waitFor(() => expect(notices).toHaveLength(1));
     const made = Object.values((await plugin.loadData()).recipes)[0]!;
     expect(made.removeBackground!.strokes).toHaveLength(1);
+    expect(made.removeBackground!.tolerance).toBe(30);
+    expect(made.removeBackground!.fill).toBe(true);
     expect(made.removeBackground!.strokes[0]).toMatchObject({ mode: 'keep', size: 0.14 });
 
     await plugin.openStudio({ recipe: made });
     goTo('Background');
-    expect(brushRow().textContent).toContain('1 brush stroke painted');
+    expect(brushRow().textContent).toContain('with 1 brush stroke');
     expect(pixel(await shownToken(), 0.82, 0.5)[3]).toBe(255);
-    byText(brushRow(), 'button', 'Clear').click();
+    // Opened again, it has its strokes; without them the shield goes again
+    byText(brushRow(), 'button', 'Adjust').click();
+    await vi.waitFor(() => expect(brushWindow()).not.toBeNull());
+    expect(brushWindow().querySelector('.atm-mask__state')!.textContent).toBe('1 stroke.');
+    byText(brushWindow(), 'button', 'Clear all').click();
+    byText(brushWindow(), 'button', 'Apply').click();
     expect(pixel(await shownToken(), 0.82, 0.5)[3]).toBe(0);
   });
 });
