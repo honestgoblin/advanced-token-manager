@@ -6,8 +6,9 @@ import { loadAtm, standInObsidian, standInPlugin, Vault } from './standIn';
 // fields, on a stand-in for Obsidian and a vault in memory. What it wrote is read back the way Atlas
 // reads it.
 
-interface Plugin { openStudio: (start?: object) => Promise<void>; loadData: () => Promise<{ recipes: Record<string, Recipe>; frames: Array<{ name: string; tags: string[]; star: boolean; tint: boolean; opening: number }> }> }
-interface Recipe { tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | null }
+interface Store { recipes: Record<string, Recipe>; adoptedArt: () => string[]; takeRingsOff: (paths: string[]) => Promise<{ tokens: number; maps: number; open: string[] }> }
+interface Plugin { openStudio: (start?: object) => Promise<void>; openAtlasTokens: (only?: string) => Promise<void>; openConvert: () => Promise<void>; store: Store; openFiles: string[]; loadData: () => Promise<{ recipes: Record<string, Recipe>; frames: Array<{ name: string; tags: string[]; star: boolean; tint: boolean; opening: number }> }> }
+interface Recipe { removeBackground?: { tolerance: number; fill?: boolean; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | null }
 
 const SIDE = 400;
 
@@ -183,11 +184,17 @@ describe('the token studio', () => {
     await plugin.openStudio({ file: await fileOf(figure('#ffffff'), 'on white.png') });
     goTo('Background');
     expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
-    control<HTMLInputElement>('Remove the background', 'input').click();
+    // Removal is one button: it opens the window, and nothing is taken until that is applied
+    byText(control<HTMLElement>('Remove the background', '.setting-item-control'), 'button', 'Remove the background').click();
+    await vi.waitFor(() => expect(document.querySelector('.atm-mask-modal')).not.toBeNull());
+    expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
+    byText(document, '.atm-mask-modal button', 'Apply').click();
     const cleared = await shownToken();
     expect(pixel(cleared, 0.03, 0.03)[3]).toBe(0);
     expect(pixel(cleared, 0.5, 0.5)).toEqual([176, 30, 30, 255]);
     expect(byText(studio(), '.atm-studio__step', 'Background').textContent).toContain('Removed');
+    byText(control<HTMLElement>('Remove the background', '.setting-item-control'), 'button', 'Put it back').click();
+    expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
   });
 
   it('does not offer it for a picture that is see-through already', async () => {
@@ -211,6 +218,40 @@ describe('the token studio', () => {
     const whole = (await shownToken()).width;
     byText(studio(), '.setting-item button', 'Draw a cutout').click();
     expect(windows()).toHaveLength(2);
+    const cutout = document.querySelector<HTMLElement>('.atm-cutout-modal')!;
+    cutout.querySelector<HTMLElement>('button[aria-label="Zoom in"]')!.click();
+    expect(cutout.querySelector<HTMLElement>('.atm-cutout__well')!.style.width).toBe('150%');
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('150%');
+    cutout.querySelector<HTMLElement>('button[aria-label="Zoom out"]')!.click();
+    expect(cutout.querySelector<HTMLElement>('.atm-cutout__well')!.style.width).toBe('100%');
+    // As on Atlas' map: a notch of the mouse wheel zooms, two fingers on a touchpad do not, and the right button drags the view
+    const view = cutout.querySelector<HTMLElement>('.atm-cutout__view')!;
+    const turn = (init: WheelEventInit & { wheelDeltaY: number }): boolean => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 200, clientY: 200, ...init });
+      Object.defineProperty(event, 'wheelDeltaY', { value: init.wheelDeltaY });
+      Object.defineProperty(event, 'wheelDeltaX', { value: 0 });
+      view.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(turn({ deltaY: 30, wheelDeltaY: -90 })).toBe(false);
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('100%');
+    expect(turn({ deltaY: -4, wheelDeltaY: 120 })).toBe(true);
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('119%');
+    expect(turn({ deltaY: -50, wheelDeltaY: 150, ctrlKey: true })).toBe(true);
+    expect(cutout.querySelector('.atm-cutout__zoomed')!.textContent).toBe('168%');
+    view.style.overflow = 'auto';
+    view.style.height = '200px';
+    view.style.width = '200px';
+    view.scrollLeft = 60;
+    view.scrollTop = 60;
+    const held = { button: 2, pointerId: 7, bubbles: true, cancelable: true };
+    view.dispatchEvent(new PointerEvent('pointerdown', { ...held, clientX: 100, clientY: 100 }));
+    view.dispatchEvent(new PointerEvent('pointermove', { ...held, clientX: 80, clientY: 70 }));
+    view.dispatchEvent(new PointerEvent('pointerup', { ...held, clientX: 80, clientY: 70 }));
+    expect([view.scrollLeft, view.scrollTop]).toEqual([80, 90]);
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    view.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
     byText(document, '.atm-cutout-modal button', 'Save cutout').click();
     await vi.waitFor(() => expect(byText(studio(), '.atm-studio__step', 'Cutout').textContent).toContain('Drawn'));
     await vi.waitFor(() => expect(studio().querySelector('.atm-studio__note')!.textContent).toMatch(/frame is drawn at \d\d%/));
@@ -380,7 +421,7 @@ describe('the panel\'s list of tokens', () => {
     const { host } = list(plugin, vault);
 
     const impRecipe = Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'imp')!;
-    expect(impRecipe.imagePath).toMatch(/^atlas-vtt\/collections\/Default\/tokens\/Monsters\/Fiends\/imp_\d+_[a-z0-9]+\.png$/);
+    expect(impRecipe.imagePath).toMatch(/^atlas-vtt\/collections\/Default\/tokens\/Monsters\/Fiends\/imp_\d+_[a-z0-9]+\.webp$/);
     expect(vault.files.has(impRecipe.imagePath)).toBe(true);
     expect(Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'guard')!.imagePath).toMatch(/^atlas-vtt\/assets\//);
     expect(titles(host)).toEqual(['Recent', 'Folders', 'Not in a folder']);
@@ -462,5 +503,400 @@ describe('the panel\'s list of tokens', () => {
     expect(recordsOf(vault, 'QA')).toEqual([]);
     const [to] = recordsOf(vault, 'Default');
     expect(parseRecordFile(String(vault.files.get(to!)), to!)!.record).toMatchObject({ id: made.tokenId, collection: 'Default', imagePath: made.imagePath });
+  });
+});
+
+describe('a token Atlas made', () => {
+  const ART = 'atlas-vtt/assets/Orc_1_orc001.png';
+  const RECORD = 'atlas-vtt/collections/QA/tokens/token-1-orc001.json';
+  const CLOSED = 'Maps/cave.atlasmap';
+  const OPEN = 'Maps/keep.atlasmap';
+  const mapOf = (art: string): string => JSON.stringify({ version: 3, state: { objects: { tokens: { a: { id: 'a', imagePath: art, x: 5 }, e: { id: 'e', imagePath: 'atlas-vtt/assets/Elf.webp' } } } } });
+  const placed = (vault: Vault, path: string): Record<string, { imagePath: string; showRing?: boolean; x?: number }> => JSON.parse(String(vault.files.get(path))).state.objects.tokens;
+
+  /** A token as Atlas keeps one with its ring: square art, a record that links a statblock, and the token on two maps. */
+  async function atlasToken(vault: Vault, plugin: Plugin): Promise<void> {
+    vault.files.set(ART, await (await fileOf(figure('#224488'), 'orc.png')).arrayBuffer());
+    vault.files.set(RECORD, JSON.stringify({ atlasRecord: { format: 1, id: 'token-1-orc001', type: 'token', name: 'Orc', tags: ['orc'], collection: 'QA', createdAt: 100, modifiedAt: 100, imagePath: ART, statblockPath: 'Monsters/Orc.md', thumbnailPath: 'atlas-vtt/thumbs/orc.webp' } }));
+    vault.files.set(CLOSED, mapOf(ART));
+    vault.files.set(OPEN, mapOf(ART));
+    plugin.openFiles.push(OPEN);
+  }
+  const picker = (): HTMLElement => document.querySelector<HTMLElement>('.atm-atlas-tokens')!;
+  const recordAt = (vault: Vault, path: string): Record<string, unknown> => parseRecordFile(String(vault.files.get(path)), path)!.record;
+
+  it('gets a ring around the picture Atlas keeps, and stays the same token on the maps', async () => {
+    const { plugin, vault, notices } = await setUp();
+    await atlasToken(vault, plugin);
+    await plugin.openAtlasTokens();
+    const row = picker().querySelector<HTMLElement>('[data-token="token-1-orc001"]')!;
+    expect([...row.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Add a ring in ATM', 'Replace art in ATM']);
+    byText(row, 'button', 'Add a ring in ATM').click();
+    await vi.waitFor(() => expect(document.querySelector('.atm-studio .modal-title')?.textContent).toBe('Add a ring: Orc'));
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__step.is-current')?.textContent).toContain('Frame'));
+
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Save token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: choose a frame for the token first.'));
+    goTo('Frame');
+    studio().querySelector<HTMLElement>('button[aria-label="Stone"]')!.click();
+    goTo('Finish');
+    expect(studio().textContent).toContain('Saving switches that ring off');
+    byText(studio(), '.atm-studio__foot button', 'Save token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "Orc" is updated.'));
+    await vi.waitFor(() => expect(document.querySelector('.atm-studio')).toBeNull());
+
+    // The art's file was renamed for its new kind and written over: what names it follows the rename
+    const art = ART.replace('.png', '.webp');
+    expect(vault.renames).toContainEqual([ART, art]);
+    expect(vault.files.has(ART)).toBe(false);
+    expect(recordsOf(vault, 'QA')).toEqual([RECORD]);
+    const record = recordAt(vault, RECORD);
+    expect(record).toMatchObject({ id: 'token-1-orc001', name: 'Orc', createdAt: 100, imagePath: art, showRing: false, statblockPath: 'Monsters/Orc.md' });
+    expect(record.thumbnailPath).toBeUndefined();
+    const token = await pictureAt(vault, art);
+    expect(pixel(token, 0.02, 0.02)[3]).toBe(0);
+    expect(pixel(token, 0.5, 0.5)[0]).toBeGreaterThan(150);
+
+    // It is a token of ATM's now, with the picture Atlas kept as its source
+    const recipe = (await plugin.loadData()).recipes['token-1-orc001']!;
+    expect(recipe).toMatchObject({ adopted: true, imagePath: art, frame: { id: 'builtin:stone' } });
+    expect(recipe.source).toMatch(/^ATM\/sources\//);
+
+    // The closed map lost Atlas' ring on this token alone; the open one is named and waits
+    // (the stand-in vault follows no rename, so the maps still name the art's old path)
+    expect(placed(vault, CLOSED)).toEqual({ a: { id: 'a', imagePath: ART, x: 5, showRing: false }, e: { id: 'e', imagePath: 'atlas-vtt/assets/Elf.webp' } });
+    expect(placed(vault, OPEN).a!.showRing).toBeUndefined();
+    expect(notices).toContain('ATM: took Atlas\' ring off 1 placed token in 1 map.');
+    expect(notices.some((text) => text.includes('keep.atlasmap') && text.includes('Close it'))).toBe(true);
+
+    // Once the map is closed and names the art where it is now, the command's work reaches it
+    vault.files.set(OPEN, mapOf(art));
+    plugin.openFiles.length = 0;
+    expect(await plugin.store.takeRingsOff(plugin.store.adoptedArt())).toEqual({ tokens: 1, maps: 1, open: [] });
+    expect(placed(vault, OPEN).a!.showRing).toBe(false);
+
+    await plugin.openAtlasTokens();
+    expect([...picker().querySelectorAll('[data-token="token-1-orc001"] button')].map((button) => button.textContent)).toEqual(['Edit in ATM']);
+  });
+
+  it('takes new art made in the studio in place of its own', async () => {
+    const { plugin, vault, notices } = await setUp();
+    await atlasToken(vault, plugin);
+    plugin.openFiles.length = 0;
+    await plugin.openAtlasTokens('token-1-orc001');
+    byText(picker(), 'button', 'Replace art in ATM').click();
+    await vi.waitFor(() => expect(document.querySelector('.atm-studio .modal-title')?.textContent).toBe('Replace art: Orc'));
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__step')).not.toBeNull());
+    expect(byText(studio(), '.atm-studio__step', 'Finish').hasAttribute('disabled')).toBe(true);
+
+    const given = new DataTransfer();
+    given.items.add(await fileOf(figure(), 'orc_warlord.png'));
+    const input = studio().querySelector<HTMLInputElement>('input[type=file]')!;
+    input.files = given.files;
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(byText(studio(), '.atm-studio__step', 'Finish').hasAttribute('disabled')).toBe(false));
+    goTo('Background');
+    control<HTMLInputElement>('Colour backdrop', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Colour backdrop', 'input[type=color]'), '#00ff00');
+    goTo('Finish');
+    expect(control<HTMLInputElement>('Name', 'input').value).toBe('Orc');
+    byText(studio(), '.atm-studio__foot button', 'Save token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "Orc" is updated.'));
+
+    const art = ART.replace('.png', '.webp');
+    expect(recordsOf(vault, 'QA')).toEqual([RECORD]);
+    expect(recordAt(vault, RECORD)).toMatchObject({ id: 'token-1-orc001', imagePath: art, showRing: false, statblockPath: 'Monsters/Orc.md' });
+    const [r, g, b] = pixel(await pictureAt(vault, art), 0.15, 0.5);
+    expect([r! < 40, g! > 215, b! < 40]).toEqual([true, true, true]);
+    expect(placed(vault, CLOSED).a).toMatchObject({ showRing: false });
+    expect(placed(vault, OPEN).a).toMatchObject({ showRing: false });
+    expect(Object.keys((await plugin.loadData()).recipes)).toEqual(['token-1-orc001']);
+  });
+});
+
+describe('a token of ATM\'s that is given another picture', () => {
+  it('stays the same token: its id, its record and its art\'s file', async () => {
+    const { plugin, vault, notices } = await setUp();
+    await plugin.openStudio({ file: await fileOf(figure(), 'imp.png') });
+    goTo('Frame');
+    studio().querySelector<HTMLElement>('button[aria-label="Stone"]')!.click();
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    const made = Object.values((await plugin.loadData()).recipes)[0]!;
+
+    await plugin.openStudio({ recipe: made });
+    const given = new DataTransfer();
+    given.items.add(await fileOf(figure('#ffffff'), 'imp_two.png'));
+    const input = studio().querySelector<HTMLInputElement>('input[type=file]')!;
+    input.files = given.files;
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__drop')!.textContent).toContain('imp_two.png'));
+    goTo('Frame');
+    studio().querySelector<HTMLElement>('button[aria-label="Band"]')!.click();
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Save token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "imp" is updated.'));
+
+    const recipes = (await plugin.loadData()).recipes;
+    expect(Object.keys(recipes)).toEqual([made.tokenId]);
+    expect(recipes[made.tokenId]).toMatchObject({ imagePath: made.imagePath, frame: { id: 'builtin:band' } });
+    expect(recipes[made.tokenId]!.source).not.toBe(made.source);
+    expect(recordsOf(vault, 'Default')).toHaveLength(1);
+  });
+});
+
+describe('a new token that is to go on a map', () => {
+  it('is created, and the way to it in Atlas is shown with its name copied', async () => {
+    const { plugin, vault, notices } = await setUp();
+    let copied = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { copied = text; } } });
+    await plugin.openStudio({ file: await fileOf(figure(), 'wolf.png') });
+    const find = byText(studio(), '.atm-studio__foot button', 'Create and find in Atlas');
+    expect(find.classList.contains('atm-hidden')).toBe(true);
+    goTo('Finish');
+    expect(find.classList.contains('atm-hidden')).toBe(false);
+    type(control<HTMLInputElement>('Name', 'input'), 'Dire Wolf');
+    type(control<HTMLSelectElement>('Add to collection', 'select'), 'QA', 'change');
+    type(control<HTMLSelectElement>('Folder', 'select'), 'Monsters', 'change');
+    byText(studio(), '.atm-studio__foot button', 'Create and find in Atlas').click();
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    expect(copied).toBe('Dire Wolf');
+    expect(notices[0]).toContain('"Dire Wolf" is in Atlas\' asset manager under QA › Monsters.');
+    expect(notices[0]).toContain('Its name is copied');
+    expect(recordsOf(vault, 'QA')).toHaveLength(1);
+
+    const made = Object.values((await plugin.loadData()).recipes)[0]!;
+    await plugin.openStudio({ recipe: made });
+    goTo('Finish');
+    // A token that is there already is found the same way, after its changes are saved
+    type(control<HTMLInputElement>('Name', 'input'), 'Dire Wolf Alpha');
+    byText(studio(), '.atm-studio__foot button', 'Save and find in Atlas').click();
+    await vi.waitFor(() => expect(notices).toHaveLength(2));
+    expect(copied).toBe('Dire Wolf Alpha');
+    expect(notices[1]).toContain('"Dire Wolf Alpha" is in Atlas\' asset manager under QA › Monsters.');
+    expect(recordsOf(vault, 'QA')).toHaveLength(1);
+  });
+
+  it('says when a step goes on below what shows, and scrolls on when asked', async () => {
+    const { plugin } = await setUp();
+    await plugin.openStudio({ file: await fileOf(figure(), 'wolf.png') });
+    goTo('Background');
+    const body = studio().querySelector<HTMLElement>('.atm-studio__body')!;
+    const more = byText(studio(), '.atm-studio__main button', 'More below');
+    body.style.maxHeight = '120px';
+    body.style.overflowY = 'auto';
+    await vi.waitFor(() => expect(more.classList.contains('atm-hidden')).toBe(false));
+    body.scrollTop = body.scrollHeight;
+    await vi.waitFor(() => expect(more.classList.contains('atm-hidden')).toBe(true));
+  });
+});
+
+describe('converting a collection\'s token art to WebP', () => {
+  /** A picture that a PNG stores badly: every pixel another colour. */
+  async function noisy(): Promise<ArrayBuffer> {
+    const canvas = canvasOf(SIDE, (c) => {
+      const pixels = c.createImageData(SIDE, SIDE);
+      for (let at = 0; at < pixels.data.length; at += 4) {
+        pixels.data[at] = (at * 7) % 251;
+        pixels.data[at + 1] = (at * 13) % 241;
+        pixels.data[at + 2] = (at * 29) % 239;
+        pixels.data[at + 3] = 255;
+      }
+      c.putImageData(pixels, 0, 0);
+    });
+    return (await fileOf(canvas, 'noise.png')).arrayBuffer();
+  }
+  const record = (id: string, name: string, imagePath: string): string => JSON.stringify({ atlasRecord: { format: 1, id, type: 'token', name, tags: [], collection: 'QA', createdAt: 1, modifiedAt: 1, imagePath, statblockPath: `Monsters/${name}.md` } });
+  const window = (): HTMLElement => document.querySelector<HTMLElement>('.atm-convert')!;
+  const kindOf = (vault: Vault, path: string): string => String.fromCharCode(...new Uint8Array(vault.files.get(path) as ArrayBuffer).subarray(0, 12));
+
+  it('writes each still again as WebP under its own name, for every token that shows it, and leaves the rest', async () => {
+    const { plugin, vault } = await setUp();
+    const png = await noisy();
+    const webp = await (await fileOf(figure(), 'imp.webp', 'image/webp')).arrayBuffer();
+    vault.files.set('atlas-vtt/assets/Orc.png', png);
+    vault.files.set('atlas-vtt/assets/Imp.webp', webp);
+    vault.files.set('Campaign/Art/hero.png', png);
+    vault.files.set('atlas-vtt/assets/Taken.png', png);
+    vault.files.set('atlas-vtt/assets/Taken.webp', webp);
+    for (const [id, name, art] of [['t-orc', 'Orc', 'atlas-vtt/assets/Orc.png'], ['t-chief', 'Orc Chief', 'atlas-vtt/assets/Orc.png'], ['t-imp', 'Imp', 'atlas-vtt/assets/Imp.webp'], ['t-hero', 'Hero', 'Campaign/Art/hero.png'], ['t-taken', 'Taken', 'atlas-vtt/assets/Taken.png']] as const) {
+      vault.files.set(`atlas-vtt/collections/QA/tokens/${id}.json`, record(id, name, art));
+    }
+
+    await plugin.openConvert();
+    await vi.waitFor(() => expect(window().querySelector('select')).not.toBeNull());
+    expect(window().textContent).toContain('No picture in this collection needs converting.');
+    type(window().querySelector<HTMLSelectElement>('select')!, 'QA', 'change');
+    expect(window().textContent).toContain('2 pictures can be converted');
+    expect(window().textContent).toContain('1 picture lies outside Atlas\' folders');
+    byText(window(), 'button', 'Convert').click();
+    await vi.waitFor(() => expect(window().textContent).toContain('Converted 1 picture and saved'));
+    expect(window().textContent).toContain('Taken.png: another file already has its name as WebP');
+    expect(window().textContent).toContain('hero.png: outside Atlas\' folders');
+
+    expect(vault.renames).toContainEqual(['atlas-vtt/assets/Orc.png', 'atlas-vtt/assets/Orc.webp']);
+    expect(vault.files.has('atlas-vtt/assets/Orc.png')).toBe(false);
+    expect(kindOf(vault, 'atlas-vtt/assets/Orc.webp')).toMatch(/^RIFF....WEBP$/s);
+    expect((vault.files.get('atlas-vtt/assets/Orc.webp') as ArrayBuffer).byteLength).toBeLessThan(png.byteLength);
+    for (const id of ['t-orc', 't-chief']) {
+      const path = `atlas-vtt/collections/QA/tokens/${id}.json`;
+      const read = parseRecordFile(String(vault.files.get(path)), path)!.record;
+      expect(read).toMatchObject({ id, imagePath: 'atlas-vtt/assets/Orc.webp', statblockPath: expect.stringContaining('Monsters/') });
+      expect(read.modifiedAt).toBeGreaterThan(1);
+    }
+    // The picture as it was went to the trash, and nothing else was touched
+    expect([...vault.files.keys()].filter((path) => path.startsWith('ATM/originals/'))).toEqual([]);
+    expect(vault.files.get('Campaign/Art/hero.png')).toBe(png);
+    expect(vault.files.get('atlas-vtt/assets/Taken.png')).toBe(png);
+    expect(vault.files.get('atlas-vtt/assets/Imp.webp')).toBe(webp);
+    expect(String(vault.files.get('atlas-vtt/collections/QA/tokens/t-hero.json'))).toContain('Campaign/Art/hero.png');
+  });
+
+  it('follows a token of ATM\'s whose picture it converted, so that it can still be edited', async () => {
+    const { plugin, vault, notices } = await setUp();
+    vault.files.set('atlas-vtt/assets/Orc.png', await noisy());
+    vault.files.set('atlas-vtt/collections/QA/tokens/t-orc.json', record('t-orc', 'Orc', 'atlas-vtt/assets/Orc.png'));
+    plugin.store.recipes['t-orc'] = { tokenId: 't-orc', name: 'Orc', imagePath: 'atlas-vtt/assets/Orc.png', source: 'ATM/sources/orc.png', frame: null, cutout: null };
+
+    await plugin.openConvert();
+    await vi.waitFor(() => expect(window().querySelector('select')).not.toBeNull());
+    type(window().querySelector<HTMLSelectElement>('select')!, 'QA', 'change');
+    byText(window(), 'button', 'Convert').click();
+    await vi.waitFor(() => expect(window().textContent).toContain('Converted 1 picture'));
+    expect(plugin.store.recipes['t-orc']!.imagePath).toBe('atlas-vtt/assets/Orc.webp');
+    expect(notices).toEqual([]);
+  });
+});
+
+describe('a still that becomes a token as it is', () => {
+  it('is stored as WebP, as Atlas stores stills, and stays the picture it was', async () => {
+    const { plugin, vault, notices } = await setUp();
+    const file = await fileOf(figure('#224488'), 'knight.png');
+    await plugin.openStudio({ file });
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    const recipe = Object.values((await plugin.loadData()).recipes)[0]!;
+    expect(recipe.imagePath).toMatch(/^atlas-vtt\/assets\/knight_\d+_[a-z0-9]+\.webp$/);
+    expect((vault.files.get(recipe.imagePath) as ArrayBuffer).byteLength).toBeLessThan(file.size);
+    const token = await pictureAt(vault, recipe.imagePath);
+    expect([token.width, token.height]).toEqual([SIDE, SIDE]);
+    const [r, g, b] = pixel(token, 0.05, 0.05);
+    expect([r! < 70, g! > 30 && g! < 110, b! > 100]).toEqual([true, true, true]);
+    // The source it can be made from again is the picture as it was given
+    expect(recipe.source).toMatch(/\.png$/);
+    expect(new Uint8Array(vault.files.get(recipe.source) as ArrayBuffer)).toEqual(new Uint8Array(await file.arrayBuffer()));
+  });
+});
+
+describe('the brush for background removal', () => {
+  /** The red figure on white with a pale shield that reaches out of it into the background, which removal takes for background. */
+  const withShield = (): HTMLCanvasElement => {
+    const canvas = figure('#ffffff');
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#fafafa';
+    c.fillRect(300, 180, 70, 40);
+    return canvas;
+  };
+  const brushWindow = (): HTMLElement => document.querySelector<HTMLElement>('.atm-mask-modal')!;
+  function paint(from: [number, number], to: [number, number]): void {
+    const canvas = brushWindow().querySelector<HTMLCanvasElement>('canvas')!;
+    const box = canvas.getBoundingClientRect();
+    const event = (name: string, [x, y]: [number, number]): PointerEvent => new PointerEvent(name, { clientX: box.left + x * box.width, clientY: box.top + y * box.height, button: 0, pointerId: 1, bubbles: true });
+    canvas.dispatchEvent(event('pointerdown', from));
+    for (let step = 1; step <= 8; step++) canvas.dispatchEvent(event('pointermove', [from[0] + (to[0] - from[0]) * step / 8, from[1] + (to[1] - from[1]) * step / 8]));
+    canvas.dispatchEvent(event('pointerup', to));
+  }
+  const brushRow = (): HTMLElement => studio().querySelector<HTMLElement>('.setting-item[data-name="Remove the background"]')!;
+
+  it('keeps what the user paints, shows the result at once, and is there again when the token is edited', async () => {
+    const { plugin, notices } = await setUp();
+    await plugin.openStudio({ file: await fileOf(withShield(), 'paladin.png') });
+    goTo('Background');
+    expect(brushRow().textContent).toContain('ATM finds it, and a brush corrects');
+
+    byText(brushRow(), 'button', 'Remove the background').click();
+    await vi.waitFor(() => expect(brushWindow()).not.toBeNull());
+    const picture = brushWindow().querySelector<HTMLCanvasElement>('canvas')!;
+    // The whole picture shows, the figure marked blue and the background, with the shield in it, marked red
+    const [figureRed, , figureBlue] = pixel(picture, 0.5, 0.5);
+    expect(pixel(picture, 0.5, 0.5)[3]).toBe(255);
+    expect(figureBlue).toBeGreaterThan(80);
+    expect(figureRed).toBeLessThan(170);
+    const ground = pixel(picture, 0.82, 0.3);
+    expect(ground[3]).toBe(255);
+    expect(ground[0]).toBeGreaterThan(ground[1] + 40);
+    expect(pixel(picture, 0.82, 0.5)[0]).toBeGreaterThan(pixel(picture, 0.82, 0.5)[1] + 40);
+    // The ground behind see-through parts is dark or light as chosen here
+    const well = brushWindow().querySelector<HTMLElement>('.atm-mask__well')!;
+    expect(well.classList.contains('is-dark')).toBe(true);
+    brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Light ground"] input')!.click();
+    expect(well.classList.contains('is-light')).toBe(true);
+    expect(well.classList.contains('is-dark')).toBe(false);
+    expect(brushWindow().querySelector('[data-mode="keep"]')!.getAttribute('aria-pressed')).toBe('true');
+    type(brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Brush size"] input')!, '0.14');
+    paint([0.74, 0.5], [0.93, 0.5]);
+    expect(brushWindow().querySelector('.atm-mask__state')!.textContent).toBe('1 stroke.');
+    // The shield is marked green now: kept, and locked
+    expect(pixel(picture, 0.82, 0.5)[1]).toBeGreaterThan(pixel(picture, 0.82, 0.5)[0]);
+    expect(pixel(picture, 0.82, 0.5)[1]).toBeGreaterThan(pixel(picture, 0.82, 0.5)[2]);
+    // The preview shows the picture as it will be: the shield is back, the background is not
+    brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="Preview"] input')!.click();
+    expect(pixel(picture, 0.82, 0.5)).toEqual([250, 250, 250, 255]);
+    expect(pixel(picture, 0.82, 0.3)[3]).toBe(0);
+
+    // A dab of remove takes a piece of the figure, and Undo gives it back
+    // The brush shows as a circle of its own size where the pointer is, and both follow the zoom
+    const ring = brushWindow().querySelector<HTMLElement>('.atm-mask__ring')!;
+    const shownAt = picture.getBoundingClientRect().width;
+    expect(ring.classList.contains('atm-hidden')).toBe(false);
+    expect(parseFloat(ring.style.width)).toBeCloseTo(0.14 * shownAt, 0);
+    brushWindow().querySelector<HTMLElement>('button[aria-label="Zoom in"]')!.click();
+    // The test's page has no styles, so the zoomed picture may be held to the window's width
+    const zoomedAt = picture.getBoundingClientRect().width;
+    expect(zoomedAt).toBeGreaterThan(shownAt * 1.2);
+    expect(parseFloat(ring.style.width)).toBeCloseTo(0.14 * zoomedAt, 0);
+    expect(brushWindow().querySelector('.atm-mask__zoomed')!.textContent).toBe('150%');
+    brushWindow().querySelector<HTMLElement>('button[aria-label="Show the whole picture"]')!.click();
+    expect(picture.getBoundingClientRect().width).toBeLessThan(zoomedAt);
+    expect(brushWindow().querySelector('.atm-mask__zoomed')!.textContent).toBe('100%');
+
+    brushWindow().querySelector<HTMLElement>('[data-mode="remove"]')!.click();
+    paint([0.5, 0.5], [0.5, 0.5]);
+    expect(pixel(picture, 0.5, 0.5)[3]).toBe(0);
+    byText(brushWindow(), 'button', 'Undo').click();
+    expect(pixel(picture, 0.5, 0.5)[3]).toBe(255);
+    // The removal's strength is set here too, and goes back to the studio with the strokes
+    type(brushWindow().querySelector<HTMLInputElement>('.setting-item[data-name="How much to take"] input')!, '30');
+    byText(brushWindow(), 'button', 'Apply').click();
+
+    expect(brushWindow()).toBeNull();
+    expect(brushRow().textContent).toContain('with 1 brush stroke');
+    const shown = await shownToken();
+    expect(pixel(shown, 0.82, 0.5)[3]).toBe(255);
+    expect(pixel(shown, 0.03, 0.03)[3]).toBe(0);
+
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    const made = Object.values((await plugin.loadData()).recipes)[0]!;
+    expect(made.removeBackground!.strokes).toHaveLength(1);
+    expect(made.removeBackground!.tolerance).toBe(30);
+    expect(made.removeBackground!.fill).toBe(true);
+    expect(made.removeBackground!.strokes[0]).toMatchObject({ mode: 'keep', size: 0.14 });
+
+    await plugin.openStudio({ recipe: made });
+    goTo('Background');
+    expect(brushRow().textContent).toContain('with 1 brush stroke');
+    expect(pixel(await shownToken(), 0.82, 0.5)[3]).toBe(255);
+    // Opened again, it has its strokes; without them the shield goes again
+    byText(brushRow(), 'button', 'Adjust').click();
+    await vi.waitFor(() => expect(brushWindow()).not.toBeNull());
+    expect(brushWindow().querySelector('.atm-mask__state')!.textContent).toBe('1 stroke.');
+    byText(brushWindow(), 'button', 'Clear all').click();
+    byText(brushWindow(), 'button', 'Apply').click();
+    expect(pixel(await shownToken(), 0.82, 0.5)[3]).toBe(0);
   });
 });

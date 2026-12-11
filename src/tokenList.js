@@ -2,13 +2,16 @@
  * The panel's list of tokens: the ten used last and the folders to start with, a folder's tokens once
  * it is opened, and a search by name, tag or folder that looks through everything below where it
  * stands. A token's row opens it in the studio; its "…" files it in a folder or moves it to another
- * of Atlas' collections, and Atlas' asset manager shows it there.
+ * of Atlas' collections, and Atlas' asset manager shows it there. And the picker of all of Atlas'
+ * tokens, which is the way in for a token ATM did not make.
  */
 const model = require('./tokenModel.js');
 const library = require('./libraryModel.js');
 
 const NEW_ONE = '\u0000new';
 const MOVING = /\.(webm|mp4)$/i;
+/** The picker draws no more rows than this at once; a search narrows the rest. */
+const SHOWN_AT_ONCE = 150;
 
 module.exports = (obsidian) => {
   const { Modal, Menu, Notice, Setting } = obsidian;
@@ -98,13 +101,82 @@ module.exports = (obsidian) => {
   }
 
   /**
+   * Atlas' tokens, to open one in the studio. A token ATM made has a recipe and is edited; any other
+   * is only its finished picture, which can get a ring or be replaced. `only` is one token's id, where
+   * the user came from that token's file.
+   */
+  class AtlasTokens extends Modal {
+    constructor(app, plugin, only) {
+      super(app);
+      this.plugin = plugin;
+      this.only = only || null;
+      this.text = '';
+      this.tokens = [];
+    }
+
+    async onOpen() {
+      this.modalEl.addClass('atm-atlas-tokens');
+      this.titleEl.setText('Atlas tokens');
+      this.contentEl.createEl('p', { text: 'Every token in your Atlas collections. A token made in ATM can be edited. Of any other, Atlas keeps only the finished picture, so there is nothing to edit: add a ring around that picture, or replace its art. The token keeps its name, its collection and its place on your maps.', cls: 'atm-studio__hint' });
+      if (!this.only) {
+        const search = this.contentEl.createEl('input', { attr: { type: 'search', placeholder: 'Search Atlas tokens', 'aria-label': 'Search Atlas tokens by name, tag or collection' } });
+        search.addEventListener('input', () => { this.text = search.value; this.draw(); });
+      }
+      this.list = this.contentEl.createDiv({ cls: 'atm-tokens' });
+      if (!this.only) {
+        this.contentEl.createEl('button', { text: 'Convert art to WebP…', attr: { type: 'button', title: 'Makes a collection\'s PNG and JPEG token pictures smaller.' } })
+          .addEventListener('click', () => { this.close(); this.plugin.openConvert(); });
+      }
+      try {
+        this.tokens = (await this.plugin.store.atlasTokens()).filter((token) => !this.only || token.id === this.only);
+      } catch (error) {
+        console.error('[ATM] Could not read Atlas\' tokens', error);
+        new Notice('ATM: Atlas\' tokens could not be read, see the console.');
+      }
+      this.draw();
+    }
+
+    draw() {
+      const { app, plugin } = this;
+      const text = this.text.trim().toLowerCase();
+      const found = this.tokens.filter((token) => text === '' || [token.name, token.collection, ...token.tags].some((word) => word.toLowerCase().includes(text)));
+      this.list.empty();
+      if (found.length === 0) { this.list.createEl('p', { text: this.tokens.length === 0 ? 'No token is in your Atlas collections yet.' : 'No token matches.', cls: 'atm-studio__hint' }); return; }
+      const box = this.list.createDiv({ cls: 'atm-panel__tokens' });
+      for (const token of found.slice(0, SHOWN_AT_ONCE)) {
+        const row = box.createDiv({ cls: 'atm-tokens__row atm-atlas-tokens__row', attr: { 'data-token': token.id } });
+        const face = row.createDiv({ cls: 'atm-panel__token' });
+        if (MOVING.test(token.imagePath)) face.createDiv({ text: '▶', cls: 'atm-panel__moving' });
+        else face.createEl('img', { attr: { src: app.vault.adapter.getResourcePath(token.imagePath), alt: '', loading: 'lazy' } });
+        const words = face.createDiv();
+        words.createDiv({ text: token.name });
+        words.createDiv({ text: [token.collection, token.made ? 'made in ATM' : null].filter(Boolean).join(' · '), cls: 'atm-studio__state' });
+        const open = (start) => { this.close(); plugin.openStudio(start); };
+        const button = (label, tip, start) => {
+          const made = row.createEl('button', { text: label, attr: { type: 'button', title: tip, 'aria-label': `${label}: ${token.name}` } });
+          made.addEventListener('click', () => open(start()));
+        };
+        if (token.made) {
+          button('Edit in ATM', 'Opens the token\'s recipe in the studio.', () => ({ recipe: plugin.store.recipes[token.id] }));
+        } else {
+          button('Add a ring in ATM', 'Puts a frame from your library around the picture Atlas keeps.', () => ({ token, art: 'keep' }));
+          button('Replace art in ATM', 'Gives the token a new picture, made in the studio.', () => ({ token, art: 'replace' }));
+        }
+      }
+      if (found.length > SHOWN_AT_ONCE) this.list.createEl('p', { text: `Showing ${SHOWN_AT_ONCE} of ${found.length}. Search to narrow the list.`, cls: 'atm-studio__hint' });
+    }
+
+    onClose() { this.contentEl.empty(); }
+  }
+
+  /**
    * Draws the tokens into `host`. `view` is kept by the caller across redraws: `{ text, tags, folder }`.
    */
   function tokenList(app, plugin, host, view) {
     const { store } = plugin;
     const recipes = Object.values(store.recipes);
     if (recipes.length === 0) {
-      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one.', cls: 'atm-studio__hint' });
+      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one, or open a token Atlas already has with "Atlas tokens…".', cls: 'atm-studio__hint' });
       return;
     }
     const bar = host.createDiv({ cls: 'atm-library__bar' });
@@ -194,5 +266,5 @@ module.exports = (obsidian) => {
     draw();
   }
 
-  return { tokenList, TokenDialog, FolderDialog };
+  return { tokenList, TokenDialog, FolderDialog, AtlasTokens };
 };

@@ -54,6 +54,17 @@ function fileNameOf(path) {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** The same path with another extension: a token's art keeps its place and name when its kind changes. */
+function withExtension(path, extension) {
+  const dot = path.lastIndexOf('.');
+  return `${dot > path.lastIndexOf('/') ? path.slice(0, dot) : path}.${extension}`;
+}
+
+/** Whether `path` may hold a token's record: a JSON file in or below a collection's `tokens` folder. */
+function isTokenRecordPath(path) {
+  return /^atlas-vtt\/collections\/[^/]+\/tokens\/.+\.json$/.test(String(path || ''));
+}
+
 function collectionFolder(collection) {
   return `${COLLECTIONS_FOLDER}/${collection}`;
 }
@@ -139,4 +150,4 @@ function isTokenRecord(record) {
     && typeof record.imagePath === 'string';
 }
 
-module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, collectionFolder, recordPath, collectionName, tagsOf, tokenRecord, serialize, parse, editedRecord, isTokenRecord };
+module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, tagsOf, tokenRecord, serialize, parse, editedRecord, isTokenRecord };

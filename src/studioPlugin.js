@@ -1,7 +1,7 @@
 /*
  * Puts the token studio into Obsidian: the ways in (ribbon icon, commands, an image's menu in the
- * file list) and the side panel, and the commands that share frames and backdrops as a pack. None of it needs Atlas' plugin API; the studio writes the files
- * Atlas reads.
+ * file list, the picker of Atlas' tokens) and the side panel, and the commands that share frames and
+ * backdrops as a pack. None of it needs Atlas' plugin API; the studio writes the files Atlas reads.
  */
 const makeStore = require('./store.js');
 const makeGrid = require('./libraryGrid.js');
@@ -9,14 +9,17 @@ const makeStudio = require('./studio.js');
 const makePanel = require('./panel.js');
 const makeTokens = require('./tokenList.js');
 const makePacks = require('./packs.js');
+const makeConvert = require('./convertWindow.js');
+const makeMask = require('./maskEditor.js');
 const steps = require('./studioSteps.js');
 const moving = require('./moving.js');
+const atlas = require('./atlasFiles.js');
 
 const PICTURE_FILE = /\.(png|jpe?g|webp|gif|webm|mp4)$/i;
 const ICON = 'circle-user-round';
 
 module.exports = async function install(plugin, obsidian, CutoutEditor) {
-  const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
+  const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), ...makeConvert(obsidian), ...makeMask(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
   const Store = makeStore(obsidian);
   const Studio = makeStudio(obsidian, parts);
   const Panel = makePanel(obsidian, parts);
@@ -33,16 +36,38 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
     workspace.revealLeaf(leaf);
   };
 
+  plugin.openConvert = () => new parts.ConvertArt(plugin.app, plugin.store).open();
+  plugin.openAtlasTokens = (only) => new parts.AtlasTokens(plugin.app, plugin, only).open();
+  /** Opens the Atlas token a file belongs to, its record or its art; says so when the file is no token's. */
+  const openTokenAt = async (path) => {
+    const token = await plugin.store.atlasTokenAt(path);
+    if (token) await plugin.openAtlasTokens(token.id);
+    else new obsidian.Notice('ATM: this file belongs to no token in your Atlas collections.');
+  };
+  /** Takes Atlas' ring off the placed tokens of every token that came from Atlas, on the maps that are closed. */
+  const ringsOff = async () => {
+    const paths = plugin.store.adoptedArt();
+    const result = paths.length > 0 ? await plugin.store.takeRingsOff(paths) : { tokens: 0, maps: 0, open: [] };
+    const names = result.open.map((path) => path.slice(path.lastIndexOf('/') + 1)).join(', ');
+    new obsidian.Notice(`ATM: took Atlas' ring off ${result.tokens} placed token${result.tokens === 1 ? '' : 's'} in ${result.maps} map${result.maps === 1 ? '' : 's'}.${result.open.length > 0 ? ` Still open, and so left as they are: ${names}. Close them and run this again.` : ''}`, result.open.length > 0 ? 0 : undefined);
+  };
+
   plugin.registerView(makePanel.VIEW, (leaf) => new Panel(leaf, plugin));
   plugin.addRibbonIcon(ICON, 'New token in Advanced Token Manager', () => plugin.openStudio());
   plugin.addRibbonIcon('panel-right', 'Open the token panel of Advanced Token Manager', () => plugin.openPanel());
   plugin.addCommand({ id: 'new-token', name: 'New token in the studio', callback: () => plugin.openStudio() });
+  plugin.addCommand({ id: 'atlas-tokens', name: 'Add a ring to an Atlas token, or replace its art', callback: () => plugin.openAtlasTokens() });
+  plugin.addCommand({ id: 'convert-webp', name: 'Convert a collection\'s token art to WebP', callback: () => plugin.openConvert() });
+  plugin.addCommand({ id: 'rings-off', name: 'Take Atlas\' ring off placed tokens', callback: () => ringsOff() });
   plugin.addCommand({ id: 'open-panel', name: 'Open the token panel', callback: () => plugin.openPanel() });
   plugin.addCommand({ id: 'export-pack', name: 'Export a pack of frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
   plugin.addCommand({ id: 'import-pack', name: 'Import a pack of frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });
   plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu, file) => {
     if (!(file instanceof obsidian.TFile)) return;
     if (parts.isPack(file.path)) menu.addItem((item) => item.setTitle('Add this pack to ATM').setIcon(ICON).onClick(async () => parts.openPack(plugin.app, plugin.store, await plugin.app.vault.adapter.read(file.path))));
+    if (file.path.startsWith(`${atlas.ASSETS_FOLDER}/`) || file.path.startsWith(`${atlas.COLLECTIONS_FOLDER}/`)) {
+      if (PICTURE_FILE.test(file.path) || atlas.isTokenRecordPath(file.path)) menu.addItem((item) => item.setTitle('Open this Atlas token in ATM').setIcon(ICON).onClick(() => openTokenAt(file.path)));
+    }
     if (!PICTURE_FILE.test(file.path)) return;
     menu.addItem((item) => item.setTitle('Make an Atlas token in ATM').setIcon(ICON).onClick(() => plugin.openStudio({ path: file.path })));
   }));

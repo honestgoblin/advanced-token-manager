@@ -12,7 +12,6 @@ const SIZES = [['0.75', 'Tiny'], ['0.875', 'Small'], ['1', 'Medium'], ['1.5', 'L
 const PICTURES = 'image/png,image/jpeg,image/webp,image/gif,video/webm,video/mp4';
 const PICTURE_FILE = /\.(png|jpe?g|webp|gif|webm|mp4)$/i;
 const NEW_ONE = '\u0000new';
-const DEFAULT_TOLERANCE = 24;
 const DEFAULT_COLOR = '#3b4a5a';
 const SMALL_FRAME = 0.999;
 
@@ -52,7 +51,10 @@ function steps(obsidian, parts, studio) {
   }
 
   function picture(host) {
-    heading(host, 'Picture', studio.editing ? 'The picture this token was made from. Choose another to replace it.' : 'A portrait or any image: PNG, JPG or WebP, or a moving GIF, WebM or MP4.');
+    const about = studio.adopting === 'keep' ? 'The picture Atlas keeps for this token: at most 400 pixels wide, and all Atlas has of it. For a sharper token, choose the original picture here.'
+      : studio.adopting ? 'Choose the new picture for this token. It keeps its name, its collection and its place on your maps.'
+        : studio.editing ? 'The picture this token was made from. Choose another to replace it.' : 'A portrait or any image: PNG, JPG or WebP, or a moving GIF, WebM or MP4.';
+    heading(host, 'Picture', about);
     const drop = host.createEl('button', { cls: 'atm-studio__drop', attr: { type: 'button' } });
     drop.createDiv({ text: studio.source ? studio.source.name.slice(studio.source.name.lastIndexOf('/') + 1) : 'Drop a picture here' });
     drop.createDiv({ text: studio.source ? 'Drop or click to choose another' : 'or click to choose a file', cls: 'atm-studio__state' });
@@ -78,14 +80,13 @@ function steps(obsidian, parts, studio) {
     heading(host, 'Background', 'Optional. Take a plain background off the picture, and put a backdrop behind see-through art.');
     const removing = studio.recipe.removeBackground;
     if (studio.facts.plain || removing) {
-      new Setting(host).setName('Remove the background').setDesc('This picture has a plain background: white, one colour or an even gradient.')
-        .addToggle((toggle) => toggle.setValue(Boolean(removing)).onChange((on) => { studio.set({ removeBackground: on ? { tolerance: DEFAULT_TOLERANCE, enclosed: false } : null }); studio.go(studio.step); }));
-      if (removing) {
-        new Setting(host).setName('How much to take').setDesc('Higher takes more of the pale edge, and may eat into pale parts of the figure.')
-          .addSlider((slider) => slider.setLimits(4, 80, 1).setValue(removing.tolerance).setDynamicTooltip().onChange((tolerance) => studio.set({ removeBackground: { ...studio.recipe.removeBackground, tolerance } })));
-        new Setting(host).setName('Closed-in patches too').setDesc('Also clears background the figure closes in, between an arm and the body. May take pale parts of the figure with it.')
-          .addToggle((toggle) => toggle.setValue(removing.enclosed === true).onChange((enclosed) => studio.set({ removeBackground: { ...studio.recipe.removeBackground, enclosed } })));
-      }
+      const strokes = removing ? removing.strokes || [] : [];
+      const row = new Setting(host).setName('Remove the background')
+        .setDesc(removing
+          ? `The background is removed${strokes.length > 0 ? `, with ${strokes.length} brush stroke${strokes.length === 1 ? '' : 's'}` : ''}. Open it to change how much is taken or to paint what to keep and remove.`
+          : 'This picture has a plain background: white, one colour or an even gradient. ATM finds it, and a brush corrects what it gets wrong.')
+        .addButton((button) => button.setButtonText(removing ? 'Adjust' : 'Remove the background').setCta().onClick(() => studio.paintMask()));
+      if (removing) row.addButton((button) => button.setButtonText('Put it back').onClick(() => { studio.set({ removeBackground: null }); studio.go(studio.step); }));
     } else if (!studio.facts.transparent) {
       host.createEl('p', { text: 'This picture has no see-through areas and no plain background to take off, so a backdrop would not show behind it.', cls: 'atm-studio__hint' });
     }
@@ -129,6 +130,7 @@ function steps(obsidian, parts, studio) {
 
   function finish(host) {
     heading(host, 'Finish', studio.editing ? 'Saving draws the token again; tokens of it already on maps show the new picture.' : 'The token goes into Atlas\' asset manager, in the collection you choose.');
+    if (studio.adopting && studio.start.token.ring) host.createEl('p', { text: 'Atlas draws its own ring around this token now. Saving switches that ring off, here and on closed maps: the token\'s picture is all that shows from then on.', cls: 'atm-studio__hint' });
     const { recipe } = studio;
     new Setting(host).setName('Name').addText((text) => text.setValue(recipe.name).onChange((name) => { studio.recipe.name = name; }));
     new Setting(host).setName('Size').addDropdown((dropdown) => {

@@ -8,10 +8,13 @@ const atlas = require('./atlasFiles.js');
 const library = require('./libraryModel.js');
 const { readRecipe } = require('./recipe.js');
 const tokens = require('./tokenModel.js');
+const rings = require('./mapRings.js');
+const convert = require('./convertArt.js');
+const { isAnimated } = require('./animated.js');
 const BUILT_IN = require('./builtInFrames.js');
 
 const ROOT = 'ATM';
-const FOLDERS = { frame: `${ROOT}/frames`, backdrop: `${ROOT}/backdrops`, source: `${ROOT}/sources` };
+const FOLDERS = { frame: `${ROOT}/frames`, backdrop: `${ROOT}/backdrops`, source: `${ROOT}/sources`, original: `${ROOT}/originals` };
 const LISTS = { frame: 'frames', backdrop: 'backdrops' };
 module.exports = (obsidian) => class Store {
   constructor(plugin) {
@@ -258,9 +261,11 @@ module.exports = (obsidian) => class Store {
 
   /**
    * Writes a token into Atlas' library: its picture, then its record, which is what Atlas takes in.
-   * A token made before keeps its id and, where the picture's kind is the same, its picture's path, so
-   * that the tokens of it already on maps show the new picture. A token whose recipe names another
-   * collection or folder than the one its files lie in is moved there. Answers the recipe as kept.
+   * A token made before keeps its id and its picture's file, so that the tokens of it already on maps
+   * show the new picture: the file is written over, and where the picture's kind changed (a PNG that
+   * is now a WebP) it is first renamed through the vault, which Atlas follows on every map. A token
+   * whose recipe names another collection or folder than the one its files lie in is moved there.
+   * Answers the recipe as kept.
    */
   async saveToken(recipe, data, extension) {
     const now = Date.now();
@@ -268,9 +273,15 @@ module.exports = (obsidian) => class Store {
     const id = recipe.tokenId || atlas.newTokenId(now, Math.random());
     const folder = tokens.folderOf(recipe.folder);
     const current = found && found.record && found.record.imagePath ? found.record.imagePath : recipe.imagePath;
-    const sameKind = Boolean(current) && current.endsWith(`.${extension}`);
-    const imagePath = sameKind ? this.artPlace(current, recipe.collection, folder) : atlas.artIn(recipe.collection, folder, atlas.artName(recipe.name || 'token', extension, now, Math.random()));
-    if (sameKind) await this.moveFile(current, imagePath);
+    const fresh = () => atlas.artIn(recipe.collection, folder, atlas.artName(recipe.name || 'token', extension, now, Math.random()));
+    const there = Boolean(current) && (await this.app.vault.adapter.exists(current));
+    let imagePath = fresh();
+    if (there) {
+      imagePath = this.artPlace(current.endsWith(`.${extension}`) ? current : atlas.withExtension(current, extension), recipe.collection, folder);
+      // Another file may bear the name the art would take with its new kind
+      if (imagePath !== current && (await this.app.vault.adapter.exists(imagePath))) imagePath = fresh();
+      await this.moveFile(current, imagePath);
+    }
     await this.write(imagePath, data);
     const token = { id, name: recipe.name, tags: recipe.tags, collection: recipe.collection, imagePath, size: recipe.size, playerCharacter: recipe.playerCharacter, createdAt: recipe.createdAt };
     const record = found && found.record ? atlas.editedRecord(found.record, token, now) : atlas.tokenRecord(token, now);
@@ -283,6 +294,126 @@ module.exports = (obsidian) => class Store {
     this.lastCollection = record.collection;
     await this.save();
     return kept;
+  }
+
+  /**
+   * Atlas' tokens, read from its record files: every token of every collection, also those ATM did
+   * not make. `made` says whether ATM holds the token's recipe; `ring` whether Atlas draws its own
+   * ring around it.
+   */
+  async atlasTokens() {
+    const found = [];
+    for (const file of this.app.vault.getFiles()) {
+      if (!atlas.isTokenRecordPath(file.path)) continue;
+      try {
+        const record = atlas.parse(await this.app.vault.adapter.read(file.path));
+        if (!atlas.isTokenRecord(record)) continue;
+        found.push({ id: record.id, name: record.name, collection: atlas.collectionOfPath(file.path), path: file.path, imagePath: record.imagePath, tags: atlas.tagsOf(record.tags), ring: record.showRing !== false, made: Boolean(this.recipes[record.id]), record });
+      } catch (error) {
+        console.error(`[ATM] Could not read ${file.path}`, error);
+      }
+    }
+    return found.sort((a, b) => a.name.localeCompare(b.name) || a.collection.localeCompare(b.collection));
+  }
+
+  /** The Atlas token a file belongs to: the token's record file, or its art. Null when it is neither. */
+  async atlasTokenAt(path) {
+    return (await this.atlasTokens()).find((token) => token.path === path || token.imagePath === path) || null;
+  }
+
+  /** The map files that are open in a tab: Atlas writes an open map from memory, so its file is not the place to change it. */
+  openMaps() {
+    const open = new Set();
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const file = leaf.view && leaf.view.file;
+      if (file && typeof file.path === 'string' && file.path.endsWith('.atlasmap')) open.add(file.path);
+    });
+    return open;
+  }
+
+  /**
+   * Takes Atlas' ring off the tokens on maps that are drawn with one of `paths`, in the files of maps
+   * that are not open (`mapRings.js`). Answers how many tokens lost the ring, in how many maps, and
+   * the open maps that still hold such tokens: those wait until the user has closed them.
+   */
+  async takeRingsOff(paths) {
+    const open = this.openMaps();
+    const result = { tokens: 0, maps: 0, open: [] };
+    for (const file of this.app.vault.getFiles()) {
+      if (!file.path.endsWith('.atlasmap')) continue;
+      try {
+        const count = rings.ringedIn(await this.app.vault.adapter.read(file.path), paths);
+        if (count === 0) continue;
+        if (open.has(file.path)) { result.open.push(file.path); continue; }
+        await this.app.vault.process(file, (latest) => rings.withoutRing(latest, paths) || latest);
+        result.tokens += count;
+        result.maps += 1;
+      } catch (error) {
+        console.error(`[ATM] Could not take the ring off in ${file.path}`, error);
+      }
+    }
+    return result;
+  }
+
+  /** The art of the tokens that came from Atlas: the ones whose placed tokens may still carry Atlas' ring. */
+  adoptedArt() {
+    return Object.values(this.recipes).filter((recipe) => recipe.adopted && recipe.imagePath).map((recipe) => recipe.imagePath);
+  }
+
+  /**
+   * Converts one still of token art to WebP where that makes it smaller (`convertArt.js`). The file
+   * keeps its place and name and is renamed for its new kind through the vault, which Atlas follows
+   * on every map; then it is written over, and the records that name it are written with its new
+   * path. The picture as it was goes to Obsidian's trash. `tokens` are Atlas' tokens, read before.
+   * Answers `{ saved }`, the bytes it is smaller by, or `{ skipped }` with the reason.
+   */
+  async convertArt(path, tokens) {
+    const bytes = await this.bytes(path);
+    if (isAnimated(bytes)) return { skipped: 'moving' };
+    const data = await convert.toWebp(bytes);
+    if (data.byteLength >= bytes.byteLength) return { skipped: 'no smaller' };
+    const to = atlas.withExtension(path, 'webp');
+    if (await this.app.vault.adapter.exists(to)) return { skipped: 'name taken' };
+    const kept = `${FOLDERS.original}/${this.unique(atlas.fileNameOf(path).replace(/\.[^.]+$/, ''), path.slice(path.lastIndexOf('.') + 1))}`;
+    await this.write(kept, bytes);
+    await this.app.fileManager.trashFile(this.app.vault.getAbstractFileByPath(kept));
+    await this.moveFile(path, to);
+    await this.write(to, data);
+    const now = Date.now();
+    for (const token of tokens) {
+      if (token.imagePath !== path) continue;
+      await this.write(token.path, atlas.serialize({ ...token.record, imagePath: to, modifiedAt: now }));
+      if (this.recipes[token.id]) await this.keepRecipe(token.id, { imagePath: to });
+    }
+    return { saved: bytes.byteLength - data.byteLength, to };
+  }
+
+  /**
+   * Converts the token art of a collection that can be converted. `each(done, all)` is told after
+   * every picture. Answers how many were converted, the bytes saved, and the pictures left with why.
+   */
+  async convertCollection(collection, each) {
+    const tokens = await this.atlasTokens();
+    const { pictures, outside } = convert.plan(tokens, collection);
+    const result = { converted: 0, saved: 0, left: outside.map((path) => ({ path, why: 'outside' })) };
+    for (const [at, picture] of pictures.entries()) {
+      try {
+        const made = await this.convertArt(picture.path, tokens);
+        if (made.skipped) result.left.push({ path: picture.path, why: made.skipped });
+        else { result.converted += 1; result.saved += made.saved; }
+      } catch (error) {
+        console.error(`[ATM] Could not convert ${picture.path}`, error);
+        result.left.push({ path: picture.path, why: 'failed' });
+      }
+      if (each) each(at + 1, pictures.length);
+    }
+    return result;
+  }
+
+  /** The size of a vault file in bytes, as the vault knows it; 0 when it does not. */
+  sizeOf(path) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    return file && file.stat && typeof file.stat.size === 'number' ? file.stat.size : 0;
   }
 
   /** Forgets a token's recipe. The token stays in Atlas; it can no longer be edited here. */

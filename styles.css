@@ -14,10 +14,25 @@
 /* Room around the art for the corners that sit on its edge. */
 .atm-cutout__stage {
   flex: 3 1 340px;
-  padding: 12px;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background: var(--background-secondary);
+}
+
+/* The room around the art, for the corners that sit on its edge, scrolls with it. */
+.atm-cutout__view {
+  box-sizing: content-box;
+  aspect-ratio: 1;
+  padding: 12px;
+  overflow: auto;
+}
+
+.atm-cutout__zoomed {
+  align-self: center;
+  min-width: 3.2em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
 }
 
 .atm-cutout__well {
@@ -207,6 +222,34 @@
 .atm-studio__note {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
+}
+
+.atm-studio__main {
+  position: relative;
+  min-width: 0;
+}
+
+/* Says that the step goes on under the fold; a press scrolls on. */
+.atm-studio__main .atm-more {
+  position: absolute;
+  right: var(--size-4-4);
+  bottom: var(--size-4-2);
+  left: var(--size-4-2);
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--size-2-2) var(--size-4-3);
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-s);
+}
+
+.atm-studio__main .atm-more::after {
+  content: " ↓";
+}
+
+.atm-studio__main .atm-more.atm-hidden {
+  display: none;
 }
 
 .atm-studio__body {
@@ -533,4 +576,186 @@
 
 .atm-pack .atm-tile.is-there {
   opacity: 0.45;
+}
+
+.atm-panel__new + .atm-panel__new {
+  margin-top: var(--size-2-2);
+}
+
+.atm-atlas-tokens input[type="search"] {
+  width: 100%;
+  margin-bottom: var(--size-4-2);
+}
+
+.atm-atlas-tokens .atm-tokens {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.atm-atlas-tokens__row {
+  gap: var(--size-2-2);
+}
+
+.atm-atlas-tokens__row button {
+  flex: none;
+}
+
+.atm-atlas-tokens > .modal-content > button {
+  margin-top: var(--size-4-2);
+}
+
+.atm-convert__left {
+  max-height: 30vh;
+  overflow-y: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.modal.atm-mask-modal {
+  width: min(1040px, 94vw);
+  max-width: none;
+}
+
+.atm-mask__panes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-4);
+  align-items: stretch;
+}
+
+.atm-mask__side {
+  flex: 0 0 250px;
+}
+
+/* In the narrow column a row's control goes under its name. */
+.atm-mask__side .setting-item {
+  flex-direction: column;
+  gap: var(--size-2-2);
+  align-items: flex-start;
+  padding: var(--size-4-2) 0;
+}
+
+.atm-mask__side .setting-item-control {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+/* The head of one of the window's steps. */
+.atm-mask__part {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+}
+
+.atm-mask__part:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.atm-mask__part + .atm-studio__hint {
+  margin: var(--size-2-2) 0 var(--size-4-2);
+}
+
+/* The brush's two colours, as they mark the picture. */
+.atm-mask__tools [data-mode]::before {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  content: "";
+}
+
+.atm-mask__tools [data-mode="keep"]::before {
+  background: rgb(40, 190, 90);
+}
+
+.atm-mask__tools [data-mode="remove"]::before {
+  background: rgb(225, 45, 45);
+}
+
+.atm-mask__tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--size-2-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.atm-mask__zoom {
+  display: flex;
+  gap: var(--size-2-2);
+  align-items: center;
+  padding: var(--size-4-2) 0;
+}
+
+.atm-mask__zoomed {
+  min-width: 3.2em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+}
+
+/* As tall as the window allows, so that the whole picture shows; zoomed in, it scrolls. */
+.atm-mask__well {
+  /* The picture is centred by its own margins: centred by the well, a zoomed picture's top and left could not be scrolled to */
+  display: flex;
+  flex: 1 1 320px;
+  box-sizing: border-box;
+  height: max(260px, min(760px, 85vh - 230px));
+  padding: 8px;
+  overflow: auto;
+  border-radius: var(--radius-m);
+  /* A checked ground, so that what is see-through reads as see-through */
+  background: repeating-conic-gradient(var(--background-modifier-border) 0% 25%, var(--background-primary) 0% 50%) 0 0 / 20px 20px;
+}
+
+/* The ground is chosen in the window, whatever the theme: pale things show on the dark one, dark things on the light one. */
+.atm-mask__well.is-dark {
+  background-image: repeating-conic-gradient(#2e2e2e 0% 25%, #1a1a1a 0% 50%);
+}
+
+.atm-mask__well.is-light {
+  background-image: repeating-conic-gradient(#d4d4d4 0% 25%, #fff 0% 50%);
+}
+
+/* The tools scroll by themselves when the window is low, so that the picture stays whole. */
+.atm-mask__side {
+  max-height: max(260px, min(760px, 85vh - 230px));
+  overflow-y: auto;
+}
+
+.atm-mask__sheet {
+  position: relative;
+  flex: none;
+  margin: auto;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.atm-mask__canvas {
+  display: block;
+  cursor: none;
+  touch-action: none;
+}
+
+.atm-mask__ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* While the right button drags the view about. */
+.atm-mask__well.is-panning,
+.atm-mask__well.is-panning .atm-mask__canvas,
+.atm-cutout__view.is-panning {
+  cursor: grabbing;
 }
