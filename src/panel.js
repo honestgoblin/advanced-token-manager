@@ -43,6 +43,7 @@ module.exports = (obsidian, parts) => {
       const host = this.contentEl;
       host.empty();
       host.createEl('button', { text: 'New token', cls: 'mod-cta atm-panel__new', attr: { type: 'button' } }).addEventListener('click', () => this.plugin.openStudio());
+      host.createEl('button', { text: 'Atlas tokens…', cls: 'atm-panel__new', attr: { type: 'button', title: 'Add a ring to a token Atlas already has, or replace its art.' } }).addEventListener('click', () => this.plugin.openAtlasTokens());
       const tabs = host.createDiv({ cls: 'atm-panel__tabs', attr: { role: 'tablist' } });
       for (const [id, label] of TABS) {
         const tab = tabs.createEl('button', { text: label, cls: `atm-chip${id === this.tab ? ' is-on' : ''}`, attr: { type: 'button', role: 'tab', 'aria-selected': String(id === this.tab) } });

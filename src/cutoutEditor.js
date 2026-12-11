@@ -12,6 +12,9 @@ const SVG = 'http://www.w3.org/2000/svg';
 const TWICE_MS = 350;
 const STEP = 0.01;
 const LONG_STEP = 0.05;
+const ZOOM_STEP = 1.5;
+const WHEEL_STEP = 1.15;
+const MAX_ZOOM = 6;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 module.exports = function cutoutEditor({ Modal }, shapes) {
@@ -31,6 +34,7 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       this.pressed = { index: -1, at: 0 };
       this.drawn = 0;
       this.drawing = false;
+      this.zoom = 1;
     }
 
     make(parent, tag, className, text) {
@@ -54,11 +58,16 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       const panes = this.make(this.contentEl, 'div', 'atm-cutout__panes');
 
       const stage = this.make(panes, 'div', 'atm-cutout__stage');
-      this.well = this.make(stage, 'div', 'atm-cutout__well');
+      // The art shows whole in the view; zoomed in, the view scrolls over it
+      this.view = this.make(stage, 'div', 'atm-cutout__view');
+      this.well = this.make(this.view, 'div', 'atm-cutout__well');
       const art = this.make(this.well, 'img', 'atm-cutout__art');
       art.alt = '';
       art.draggable = false;
-      art.addEventListener('load', () => { this.well.style.aspectRatio = `${art.naturalWidth} / ${art.naturalHeight}`; });
+      art.addEventListener('load', () => {
+        this.well.style.aspectRatio = `${art.naturalWidth} / ${art.naturalHeight}`;
+        this.view.style.aspectRatio = `${art.naturalWidth} / ${art.naturalHeight}`;
+      });
       art.src = this.ask.artUrl;
 
       this.svg = this.well.ownerDocument.createElementNS(SVG, 'svg');
@@ -78,10 +87,26 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       this.make(result, 'div', 'atm-cutout__label', 'On the map');
       this.shown = this.make(result, 'div', 'atm-cutout__shown');
 
-      this.make(this.contentEl, 'p', 'atm-cutout__hint', 'Pull the corners around what should show over the ring; the rest stays behind it. The dashed circle is the token\'s disc. Press the outline to add a corner, press a corner twice to remove it, pull inside the area to move it all.');
+      this.make(this.contentEl, 'p', 'atm-cutout__hint', 'Pull the corners around what should show over the ring; the rest stays behind it. The dashed circle is the token\'s disc. Press the outline to add a corner, press a corner twice to remove it, pull inside the area to move it all. Zoomed in, scroll to move over the art.');
 
       const buttons = this.make(this.contentEl, 'div', 'atm-cutout__buttons');
       this.make(buttons, 'button', '', 'Reset visible area').addEventListener('click', () => this.change(this.start));
+      this.outButton = this.make(buttons, 'button', '', '−');
+      this.outButton.setAttribute('aria-label', 'Zoom out');
+      this.zoomText = this.make(buttons, 'span', 'atm-cutout__zoomed');
+      this.inButton = this.make(buttons, 'button', '', '+');
+      this.inButton.setAttribute('aria-label', 'Zoom in');
+      this.fitButton = this.make(buttons, 'button', '', 'Fit');
+      this.fitButton.setAttribute('aria-label', 'Show all of the art');
+      this.outButton.addEventListener('click', () => this.zoomTo(this.zoom / ZOOM_STEP));
+      this.inButton.addEventListener('click', () => this.zoomTo(this.zoom * ZOOM_STEP));
+      this.fitButton.addEventListener('click', () => this.zoomTo(1));
+      // Ctrl or Cmd with the wheel, and a pinch on a trackpad, zoom; the wheel alone moves over the art
+      this.view.addEventListener('wheel', (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        this.zoomTo(this.zoom * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP));
+      }, { passive: false });
       this.make(buttons, 'span', 'atm-cutout__gap');
       this.make(buttons, 'button', '', 'Cancel').addEventListener('click', () => this.close());
       this.make(buttons, 'button', 'mod-cta', 'Save cutout').addEventListener('click', () => {
@@ -94,7 +119,23 @@ module.exports = function cutoutEditor({ Modal }, shapes) {
       this.well.addEventListener('pointerup', () => { this.pull = null; });
       this.well.addEventListener('pointercancel', () => { this.pull = null; });
       this.well.addEventListener('keydown', (event) => this.key(event));
+      this.zoomTo(1);
       this.change(this.points);
+    }
+
+    /** Zooms on the middle of what shows. The corners keep their size on screen, so a zoom makes them finer to place. */
+    zoomTo(zoom) {
+      const next = Math.min(MAX_ZOOM, Math.max(1, zoom));
+      const { view } = this;
+      const middle = [(view.scrollLeft + view.clientWidth / 2) / Math.max(1, view.scrollWidth), (view.scrollTop + view.clientHeight / 2) / Math.max(1, view.scrollHeight)];
+      this.zoom = next;
+      this.well.style.width = `${next * 100}%`;
+      this.zoomText.textContent = `${Math.round(next * 100)}%`;
+      this.outButton.disabled = next <= 1;
+      this.fitButton.disabled = next <= 1;
+      this.inButton.disabled = next >= MAX_ZOOM;
+      view.scrollLeft = middle[0] * view.scrollWidth - view.clientWidth / 2;
+      view.scrollTop = middle[1] * view.scrollHeight - view.clientHeight / 2;
     }
 
     onClose() {
