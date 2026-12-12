@@ -116,7 +116,7 @@ module.exports = (obsidian) => {
 
     async onOpen() {
       this.modalEl.addClass('atm-atlas-tokens');
-      this.titleEl.setText('Atlas tokens');
+      this.titleEl.setText('Edit existing Atlas Tokens');
       this.contentEl.createEl('p', { text: 'Every token in your Atlas collections. A token made in ATM can be edited. Of any other, Atlas keeps only the finished picture, so there is nothing to edit: add a ring around that picture, or replace its art. The token keeps its name, its collection and its place on your maps.', cls: 'atm-studio__hint' });
       if (!this.only) {
         const search = this.contentEl.createEl('input', { attr: { type: 'search', placeholder: 'Search Atlas tokens', 'aria-label': 'Search Atlas tokens by name, tag or collection' } });
@@ -176,7 +176,7 @@ module.exports = (obsidian) => {
     const { store } = plugin;
     const recipes = Object.values(store.recipes);
     if (recipes.length === 0) {
-      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one, or open a token Atlas already has with "Atlas tokens…".', cls: 'atm-studio__hint' });
+      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one, or open a token Atlas already has with "Edit existing Atlas Tokens".', cls: 'atm-studio__hint' });
       return;
     }
     const bar = host.createDiv({ cls: 'atm-library__bar' });
