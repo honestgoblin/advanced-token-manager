@@ -13,6 +13,7 @@ const compose = require('./compose.js');
 const convert = require('./convertArt.js');
 const brush = require('./brushMask.js');
 const { isAnimated } = require('./animated.js');
+const { lookOf } = require('./templateModel.js');
 
 /** The source picture is worked on at no more than this width: wider gains nothing in a token. */
 const WORK_SIDE = 2048;
@@ -43,6 +44,8 @@ module.exports = (obsidian, parts) => {
       this.adopting = this.start.token ? (this.start.art === 'replace' ? 'replace' : 'keep') : null;
       this.recipe = this.start.token ? recipeFromRecord(this.start.token.record, this.start.token.collection) : this.start.recipe ? readRecipe(this.start.recipe) : newRecipe();
       this.editing = Boolean(this.recipe.tokenId);
+      // A new token starts with the template the last one used
+      if (!this.editing && !this.start.recipe) this.recipe = { ...this.recipe, ...this.templateLook(store.lastTemplate) };
       /** The source picture as chosen: its bytes and kind, and whether it still has to be copied into the vault. */
       this.source = null;
       this.facts = { plain: false, transparent: false, moving: false };
@@ -154,7 +157,8 @@ module.exports = (obsidian, parts) => {
         // A token that exists stays that token with another picture: its id and its art's file are kept
         const kept = {};
         for (const key of ['name', 'tags', 'size', 'playerCharacter', 'collection', 'folder', 'tokenId', 'imagePath', 'createdAt', 'adopted']) if (key in this.recipe) kept[key] = this.recipe[key];
-        this.recipe = { ...newRecipe(), ...kept };
+        // The template is chosen beside the picture, and holds for the next picture too
+        this.recipe = { ...newRecipe(), ...kept, ...this.templateLook(this.recipe.template) };
         if (this.recipe.name === '') this.recipe.name = name.replace(/\.[^.]+$/, '').replace(/_\d{10,}_[a-z0-9]{1,8}$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
       }
       this.makeArt();
@@ -183,6 +187,27 @@ module.exports = (obsidian, parts) => {
       if ('removeBackground' in changes) this.makeArt();
       if (this.whole) this.recipe.cutout = null;
       this.redraw();
+    }
+
+    /**
+     * What a template gives a recipe: its id, its frame and its backdrop. A frame or a backdrop that
+     * has left the library since is left out and named in `missing`. Nothing for a template that is gone.
+     */
+    templateLook(id, missing = []) {
+      const template = this.store.template(id);
+      if (!template) return {};
+      const look = lookOf(template);
+      if (look.frame && !this.store.entry('frame', look.frame.id)) { look.frame = null; missing.push('frame'); }
+      if (look.backdrop && look.backdrop.kind === 'image' && !this.store.entry('backdrop', look.backdrop.id)) { look.backdrop = null; missing.push('backdrop'); }
+      return { template: template.id, ...look };
+    }
+
+    /** Gives the token a template's look, or with '' lets go of the template and leaves the look as it is. */
+    useTemplate(id) {
+      const missing = [];
+      const look = this.templateLook(id, missing);
+      this.set(look.template ? look : { template: '' });
+      if (missing.length > 0) new Notice(`ATM: the template "${this.store.template(id).name}" names a ${missing.join(' and a ')} that ${missing.length === 1 ? 'is' : 'are'} no longer in the library. The token is drawn without ${missing.length === 1 ? 'it' : 'them'}.`);
     }
 
     async picture(kind, id) {

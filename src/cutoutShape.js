@@ -3,8 +3,13 @@
  * that shows over the ring. Everything outside it stays behind the ring.
  *
  * A shape is a list of corners, each `[x, y]` as a share of the art's width and height from its top left.
+ * A cutout is such a shape, or an area painted with the brush: `{ kind: 'brush', strokes }`, the
+ * strokes as `brushMask.js` describes them, over the same square. A 'keep' stroke adds to the area,
+ * a 'remove' stroke takes from what was painted before it.
  * No Obsidian and no DOM here, so that the unit tests can load this file as it is.
  */
+const { readStrokes } = require('./brushMask.js');
+
 const MIN_POINTS = 3;
 const MAX_POINTS = 24;
 const PLACES = 10000;
@@ -102,4 +107,40 @@ function tracePath(context, points, left, top, width, height) {
   context.closePath();
 }
 
-module.exports = { MIN_POINTS, MAX_POINTS, defaultShape, readShape, sameShape, movePoint, moveShape, nearestSide, insertPoint, removePoint, contains, tracePath };
+function isBrush(cutout) {
+  return Boolean(cutout) && !Array.isArray(cutout) && cutout.kind === 'brush';
+}
+
+/** A cutout from a value of any kind: a shape's corners or a painted area; null when it is neither, or an area with nothing painted in. */
+function readCutout(value) {
+  if (Array.isArray(value)) return readShape(value);
+  if (!value || typeof value !== 'object' || value.kind !== 'brush') return null;
+  const strokes = readStrokes(value.strokes);
+  // What comes before the first stroke that adds has nothing to take from
+  const first = strokes.findIndex((stroke) => stroke.mode === 'keep');
+  return first < 0 ? null : { kind: 'brush', strokes: strokes.slice(first) };
+}
+
+/**
+ * A painted area on a canvas `width` by `height`, in one colour: every stroke as a line with round
+ * ends, as wide as the brush was. A stroke that takes away clears what lies under it.
+ */
+function paintStrokes(context, strokes, width, height, color) {
+  context.save();
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.strokeStyle = color || '#000';
+  for (const stroke of strokes) {
+    const { points } = stroke;
+    context.globalCompositeOperation = stroke.mode === 'keep' ? 'source-over' : 'destination-out';
+    context.lineWidth = Math.max(1, stroke.size * Math.min(width, height));
+    context.beginPath();
+    context.moveTo(points[0] * width, points[1] * height);
+    // A dab is a stroke of one point: a line to itself draws its round end
+    for (let at = points.length > 2 ? 2 : 0; at + 1 < points.length; at += 2) context.lineTo(points[at] * width, points[at + 1] * height);
+    context.stroke();
+  }
+  context.restore();
+}
+
+module.exports = { isBrush, readCutout, paintStrokes, MIN_POINTS, MAX_POINTS, defaultShape, readShape, sameShape, movePoint, moveShape, nearestSide, insertPoint, removePoint, contains, tracePath };

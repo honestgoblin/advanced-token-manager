@@ -3,10 +3,10 @@
  * lets a token be edited after it was made. And the measures of that picture.
  *
  * All lengths are in disc diameters: the disc is the round area the art shows in, inside the frame.
- * The stage is the square around the disc that a cutout is drawn on; a cutout's corners are shares
- * of it. No Obsidian and no DOM here.
+ * The stage is the square around the disc that a cutout is drawn on; a cutout's corners, or the
+ * strokes of a painted one, are shares of it. No Obsidian and no DOM here.
  */
-const { readShape } = require('./cutoutShape.js');
+const { readCutout } = require('./cutoutShape.js');
 const { colorOf } = require('./libraryModel.js');
 const { folderOf } = require('./tokenModel.js');
 const { folderOfArt, tagsOf } = require('./atlasFiles.js');
@@ -47,7 +47,7 @@ function frameOf(value) {
 const DEFAULT_TOLERANCE = 24;
 
 function newRecipe() {
-  return { name: '', tags: [], size: 1, playerCharacter: false, collection: '', folder: '', source: '', removeBackground: null, art: placementOf(null), backdrop: null, frame: null, cutout: null };
+  return { name: '', tags: [], size: 1, playerCharacter: false, collection: '', folder: '', source: '', removeBackground: null, art: placementOf(null), backdrop: null, frame: null, cutout: null, template: '' };
 }
 
 /** A recipe from a stored value; null when it names no source picture. */
@@ -66,7 +66,9 @@ function readRecipe(value) {
     art: placementOf(value.art),
     backdrop: backdropOf(value.backdrop),
     frame: frameOf(value.frame),
-    cutout: readShape(value.cutout),
+    cutout: readCutout(value.cutout),
+    // The template the token's look came from, by its id; '' for none
+    template: typeof value.template === 'string' ? value.template : '',
   };
   for (const key of ['tokenId', 'imagePath']) if (typeof value[key] === 'string' && value[key] !== '') recipe[key] = value[key];
   for (const key of ['createdAt', 'usedAt']) if (typeof value[key] === 'number') recipe[key] = value[key];
@@ -133,4 +135,4 @@ function layout(opening, over) {
   return { side: half * 2, frame, frameShare: frame / (half * 2) };
 }
 
-module.exports = { DEFAULT_TOLERANCE, STAGE, ART_UNDERLAP, MIN_ZOOM, MAX_ZOOM, newRecipe, readRecipe, recipeFromRecord, placementOf, isPlain, artBox, frameWidth, layout };
+module.exports = { frameOf, backdropOf, DEFAULT_TOLERANCE, STAGE, ART_UNDERLAP, MIN_ZOOM, MAX_ZOOM, newRecipe, readRecipe, recipeFromRecord, placementOf, isPlain, artBox, frameWidth, layout };

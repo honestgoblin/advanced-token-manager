@@ -6,9 +6,10 @@ import { loadAtm, standInObsidian, standInPlugin, Vault } from './standIn';
 // fields, on a stand-in for Obsidian and a vault in memory. What it wrote is read back the way Atlas
 // reads it.
 
-interface Store { recipes: Record<string, Recipe>; adoptedArt: () => string[]; takeRingsOff: (paths: string[]) => Promise<{ tokens: number; maps: number; open: string[] }> }
+interface Template { id: string; name: string; frame: { id: string; color?: string } | null; backdrop: { kind: string; color?: string; id?: string } | null }
+interface Store { templates: Template[]; lastTemplate: string; addTemplate: (name: string, look: object) => Promise<Template>; recipes: Record<string, Recipe>; adoptedArt: () => string[]; takeRingsOff: (paths: string[]) => Promise<{ tokens: number; maps: number; open: string[] }> }
 interface Plugin { openStudio: (start?: object) => Promise<void>; openAtlasTokens: (only?: string) => Promise<void>; openConvert: () => Promise<void>; store: Store; openFiles: string[]; loadData: () => Promise<{ recipes: Record<string, Recipe>; frames: Array<{ name: string; tags: string[]; star: boolean; tint: boolean; opening: number }> }> }
-interface Recipe { removeBackground?: { tolerance: number; fill?: boolean; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | null }
+interface Recipe { removeBackground?: { tolerance: number; fill?: boolean; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | { kind: string; strokes: Array<{ mode: string }> } | null; template?: string }
 
 const SIDE = 400;
 
@@ -924,5 +925,205 @@ describe('the brush for background removal', () => {
     byText(brushWindow(), 'button', 'Clear all').click();
     byText(brushWindow(), 'button', 'Apply').click();
     expect(pixel(await shownToken(), 0.82, 0.5)[3]).toBe(0);
+  });
+});
+
+describe('the brush in the cutout window', () => {
+  const cutoutWindow = (): HTMLElement => document.querySelector<HTMLElement>('.atm-cutout-modal')!;
+  const way = (name: string): HTMLElement => cutoutWindow().querySelector<HTMLElement>(`[data-way="${name}"]`)!;
+  const state = (): string => cutoutWindow().querySelector('.atm-cutout__state')!.textContent!;
+  const save = (): HTMLButtonElement => byText(cutoutWindow(), 'button', 'Save cutout') as HTMLButtonElement;
+  function paint(from: [number, number], to: [number, number]): void {
+    const well = cutoutWindow().querySelector<HTMLElement>('.atm-cutout__well')!;
+    const box = well.getBoundingClientRect();
+    const event = (name: string, [x, y]: [number, number]): PointerEvent => new PointerEvent(name, { clientX: box.left + x * box.width, clientY: box.top + y * box.height, button: 0, pointerId: 1, bubbles: true });
+    well.dispatchEvent(event('pointerdown', from));
+    for (let step = 1; step <= 8; step++) well.dispatchEvent(event('pointermove', [from[0] + (to[0] - from[0]) * step / 8, from[1] + (to[1] - from[1]) * step / 8]));
+    well.dispatchEvent(event('pointerup', to));
+  }
+
+  it('paints the area that shows over the frame, beside plot lines, and is there again when the cutout is changed', async () => {
+    const { plugin, notices } = await setUp();
+    await plugin.openStudio({ file: await fileOf(figure(), 'harpy.png') });
+    goTo('Frame');
+    studio().querySelector<HTMLElement>('button[aria-label="Band"]')!.click();
+    goTo('Picture');
+    type(control<HTMLInputElement>('Zoom', 'input'), '2');
+    goTo('Cutout');
+    byText(studio(), '.setting-item button', 'Draw a cutout').click();
+    await vi.waitFor(() => expect(cutoutWindow()).not.toBeNull());
+
+    // Plot lines is the way a cutout starts with: its corners show, the brush's tools do not
+    expect(way('lines').getAttribute('aria-pressed')).toBe('true');
+    expect(way('brush').getAttribute('aria-pressed')).toBe('false');
+    expect(cutoutWindow().querySelector('.atm-cutout__tools')!.classList.contains('atm-hidden')).toBe(true);
+    expect(cutoutWindow().querySelectorAll('.atm-cutout__handle')).toHaveLength(8);
+
+    way('brush').click();
+    expect(way('brush').getAttribute('aria-pressed')).toBe('true');
+    expect(cutoutWindow().querySelector('.atm-cutout__well')!.classList.contains('is-brush')).toBe(true);
+    expect(cutoutWindow().querySelector('.atm-cutout__tools')!.classList.contains('atm-hidden')).toBe(false);
+    expect(state()).toBe('Nothing painted yet.');
+    expect(save().disabled).toBe(true);
+    // Erasing has nothing to take yet
+    cutoutWindow().querySelector<HTMLElement>('[data-mode="remove"]')!.click();
+    paint([0.3, 0.2], [0.7, 0.2]);
+    expect(state()).toBe('Nothing painted yet.');
+
+    cutoutWindow().querySelector<HTMLElement>('[data-mode="keep"]')!.click();
+    type(cutoutWindow().querySelector<HTMLInputElement>('.atm-cutout__size input')!, '0.2');
+    paint([0.5, 0.06], [0.5, 0.45]);
+    expect(state()).toBe('1 stroke.');
+    expect(save().disabled).toBe(false);
+    const sheet = cutoutWindow().querySelector<HTMLCanvasElement>('.atm-cutout__paint')!;
+    expect(pixel(sheet, 0.5, 0.2)[3]).toBe(255);
+    expect(pixel(sheet, 0.1, 0.2)[3]).toBe(0);
+    cutoutWindow().querySelector<HTMLElement>('[data-mode="remove"]')!.click();
+    paint([0.3, 0.2], [0.7, 0.2]);
+    expect(state()).toBe('2 strokes.');
+    expect(pixel(sheet, 0.5, 0.2)[3]).toBe(0);
+    byText(cutoutWindow(), 'button', 'Undo').click();
+    expect(state()).toBe('1 stroke.');
+    expect(pixel(sheet, 0.5, 0.2)[3]).toBe(255);
+
+    // A turn to plot lines and back loses nothing of what was painted
+    way('lines').click();
+    expect(save().disabled).toBe(false);
+    way('brush').click();
+    expect(state()).toBe('1 stroke.');
+    save().click();
+    await vi.waitFor(() => expect(byText(studio(), '.atm-studio__step', 'Cutout').textContent).toContain('Painted'));
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__note')!.textContent).toMatch(/frame is drawn at \d\d%/));
+    expect(pixel(await shownToken(), 0.5, 0.06)[0]).toBeGreaterThan(150);
+
+    byText(studio(), '.setting-item button', 'Change the cutout').click();
+    await vi.waitFor(() => expect(cutoutWindow()).not.toBeNull());
+    expect(way('brush').getAttribute('aria-pressed')).toBe('true');
+    expect(state()).toBe('1 stroke.');
+    byText(cutoutWindow(), 'button', 'Cancel').click();
+
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "harpy" is in the collection "Default".'));
+    const recipe = Object.values((await plugin.loadData()).recipes)[0]!;
+    expect(recipe.cutout).toMatchObject({ kind: 'brush', strokes: [{ mode: 'keep' }] });
+  });
+});
+
+describe('token templates', () => {
+  const templateWindow = (): HTMLElement => document.querySelector<HTMLElement>('.atm-template-modal')!;
+  const button = (text: string): HTMLButtonElement => byText(studio(), '.setting-item button', text) as HTMLButtonElement;
+  const templates = async (plugin: Plugin): Promise<Template[]> => ((await plugin.loadData()) as unknown as { templates: Template[] }).templates;
+  function name(as: string, action: string): void {
+    type(templateWindow().querySelector<HTMLInputElement>('input')!, as);
+    byText(templateWindow(), 'button', action).click();
+  }
+
+  it('keep a token\'s frame, frame colour and backdrop under a name, and give them to the next token from the picture step', async () => {
+    const { plugin, notices } = await setUp();
+    await plugin.openStudio({ file: await fileOf(figure(), 'wolf.png') });
+    // Without a template there is none to use
+    expect(control<HTMLInputElement>('Use template', 'input').disabled).toBe(true);
+    goTo('Finish');
+    expect(button('Save as New Template').disabled).toBe(true);
+    expect(button('Update Template').disabled).toBe(true);
+    goTo('Frame');
+    studio().querySelector<HTMLElement>('button[aria-label="Band"]')!.click();
+    control<HTMLInputElement>('Frame colour', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Frame colour', 'input[type=color]'), '#ff0000');
+    goTo('Background');
+    control<HTMLInputElement>('Colour backdrop', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Colour backdrop', 'input[type=color]'), '#001080');
+    goTo('Finish');
+    expect(studio().textContent).toContain('Template options');
+    button('Save as New Template').click();
+    name('  ', 'Save template');
+    expect(notices).toContain('ATM: give the template a name.');
+    name('Moon Tribe', 'Save template');
+    await vi.waitFor(() => expect(notices).toContain('ATM: the template "Moon Tribe" is saved.'));
+    expect(templateWindow()).toBeNull();
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__template')!.textContent).toBe('This token uses "Moon Tribe".'));
+    expect(button('Update Template').disabled).toBe(true);
+    expect(await templates(plugin)).toMatchObject([{ name: 'Moon Tribe', frame: { id: 'builtin:band', color: '#ff0000' }, backdrop: { kind: 'color', color: '#001080' } }]);
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "wolf" is in the collection "Default".'));
+
+    // The next token starts with the template the last one used, before it has a picture and after
+    await plugin.openStudio();
+    expect(control<HTMLInputElement>('Use template', 'input').checked).toBe(true);
+    const [moon] = await templates(plugin);
+    expect(control<HTMLSelectElement>('Template', 'select').value).toBe(moon!.id);
+    byText(studio(), '.atm-studio__foot button', 'Cancel').click();
+    await plugin.openStudio({ file: await fileOf(figure(), 'bear.png') });
+    expect(control<HTMLInputElement>('Use template', 'input').checked).toBe(true);
+    expect(byText(studio(), '.atm-studio__step', 'Frame').textContent).toContain('Band');
+    expect(byText(studio(), '.atm-studio__step', 'Background').textContent).toContain('Backdrop');
+    const token = await shownToken();
+    const [r, g, b] = pixel(token, 0.5, 0.04);
+    expect(r).toBeGreaterThan(g! + 60);
+    expect(b).toBeLessThan(60);
+
+    // Its choices can still be changed, and the change written back into the template
+    goTo('Frame');
+    type(control<HTMLInputElement>('Frame colour', 'input[type=color]'), '#00ff00');
+    goTo('Finish');
+    expect(studio().querySelector('.atm-studio__template')!.textContent).toContain('differ from it now');
+    button('Update Template').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "Moon Tribe" is updated.'));
+    expect((await templates(plugin))[0]!.frame).toEqual({ id: 'builtin:band', color: '#00ff00' });
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__template')!.textContent).toBe('This token uses "Moon Tribe".'));
+
+    // Another name for it, and no second template of a name that is taken
+    button('Rename').click();
+    name('Sun Tribe', 'Rename');
+    await vi.waitFor(async () => expect((await templates(plugin))[0]!.name).toBe('Sun Tribe'));
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__template')!.textContent).toBe('This token uses "Sun Tribe".'));
+    button('Save as New Template').click();
+    name('sun tribe', 'Save template');
+    expect(notices).toContain('ATM: there is a template "sun tribe" already.');
+    byText(templateWindow(), 'button', 'Cancel').click();
+
+    // Switched off on the picture step, the template lets go and the look stays
+    goTo('Picture');
+    control<HTMLInputElement>('Use template', 'input').click();
+    expect(studio().querySelector('.setting-item[data-name="Template"]')).toBeNull();
+    expect(byText(studio(), '.atm-studio__step', 'Frame').textContent).toContain('Band');
+    control<HTMLInputElement>('Use template', 'input').click();
+    expect(control<HTMLSelectElement>('Template', 'select').value).toBe(moon!.id);
+
+    goTo('Finish');
+    button('Delete').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: the template "Sun Tribe" is deleted.'));
+    expect(await templates(plugin)).toEqual([]);
+    expect(byText(studio(), '.atm-studio__step', 'Frame').textContent).toContain('Band');
+    goTo('Picture');
+    expect(control<HTMLInputElement>('Use template', 'input').disabled).toBe(true);
+  });
+
+  it('say when a template\'s frame has left the library, and draw the token without it', async () => {
+    const { plugin, notices } = await setUp();
+    await plugin.store.addTemplate('Ghost', { frame: { id: 'frame-gone' }, backdrop: { kind: 'color', color: '#203040' } });
+    await plugin.store.addTemplate('Plain Band', { frame: { id: 'builtin:band' }, backdrop: null });
+    await plugin.openStudio({ file: await fileOf(figure(), 'shade.png') });
+    expect(control<HTMLInputElement>('Use template', 'input').checked).toBe(false);
+    control<HTMLInputElement>('Use template', 'input').click();
+    // The first by name is offered
+    expect(control<HTMLSelectElement>('Template', 'select').selectedOptions[0]!.textContent).toBe('Ghost');
+    expect(notices.some((text) => text.includes('"Ghost" names a frame that is no longer in the library'))).toBe(true);
+    expect(byText(studio(), '.atm-studio__step', 'Frame').textContent).toContain('None');
+    expect(byText(studio(), '.atm-studio__step', 'Background').textContent).toContain('Backdrop');
+    const other = plugin.store.templates.find((template) => template.name === 'Plain Band')!;
+    type(control<HTMLSelectElement>('Template', 'select'), other.id, 'change');
+    expect(byText(studio(), '.atm-studio__step', 'Frame').textContent).toContain('Band');
+    expect(byText(studio(), '.atm-studio__step', 'Background').textContent).toContain('None');
+    // Another picture keeps the template
+    const input = studio().querySelector<HTMLInputElement>('input[type=file]')!;
+    const files = new DataTransfer();
+    files.items.add(await fileOf(figure(), 'wraith.png'));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__drop')!.textContent).toContain('wraith.png'));
+    expect(control<HTMLSelectElement>('Template', 'select').value).toBe(other.id);
+    expect(byText(studio(), '.atm-studio__step', 'Frame').textContent).toContain('Band');
   });
 });

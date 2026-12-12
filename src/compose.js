@@ -4,7 +4,7 @@
  * in the browser tests, not in the unit tests.
  */
 const { STAGE, artBox, layout } = require('./recipe.js');
-const { tracePath } = require('./cutoutShape.js');
+const { tracePath, isBrush, paintStrokes } = require('./cutoutShape.js');
 const { tint } = require('./frameMeasure.js');
 
 /** The widest picture written: Atlas draws a token far smaller than this even when zoomed in. */
@@ -76,7 +76,7 @@ function visibleBox(canvas, discPx) {
  *   placement  { zoom, x, y }: how the art lies on the disc
  *   backdrop   null, { color } or { picture }
  *   frame      null or { picture, opening, color? }
- *   shape      null or a cutout's corners, shares of the stage
+ *   shape      null, a cutout's corners or `{ kind: 'brush', strokes }`, shares of the stage
  *   maxSide    the picture's largest width in pixels
  * Answers the canvas and `frameShare`, the frame's width as a share of the picture's: below 1 when
  * a cutout reaches past the frame.
@@ -91,8 +91,14 @@ function composeToken(parts) {
   let over = null;
   if (shape) {
     const cut = canvasOf(stage.width, stage.height);
-    tracePath(cut.context, shape, 0, 0, stage.width, stage.height);
-    cut.context.clip();
+    if (isBrush(shape)) {
+      // The art stays where the brush painted, with the brush's soft rim
+      paintStrokes(cut.context, shape.strokes, stage.width, stage.height);
+      cut.context.globalCompositeOperation = 'source-in';
+    } else {
+      tracePath(cut.context, shape, 0, 0, stage.width, stage.height);
+      cut.context.clip();
+    }
     cut.context.drawImage(stage, 0, 0);
     over = cut.canvas;
   }
