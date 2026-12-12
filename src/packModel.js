@@ -124,4 +124,4 @@ function sizeText(bytes) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-module.exports = { VERSION, EXTENSION, MOST_ITEMS, EASY_TO_SEND, toBase64, fromBase64, pictureKind, buildPack, readPack, fileName, entryFacts, has, sizeText };
+module.exports = { VERSION, EXTENSION, MOST_ITEMS, EASY_TO_SEND, factsOf, toBase64, fromBase64, pictureKind, buildPack, readPack, fileName, entryFacts, has, sizeText };

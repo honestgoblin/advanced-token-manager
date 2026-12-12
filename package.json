@@ -10,9 +10,12 @@
     "test:browser": "vitest run --project browser"
   },
   "devDependencies": {
-    "esbuild": "0.28.2",
-    "vitest": "5.1.1",
     "@vitest/browser-playwright": "5.1.1",
-    "playwright": "1.65.1"
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "vitest": "5.1.1"
+  },
+  "dependencies": {
+    "fflate": "0.8.4"
   }
 }

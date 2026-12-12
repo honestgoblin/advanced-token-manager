@@ -1,34 +1,84 @@
 /*
- * Packs on screen: a window that makes a pack from frames and backdrops the user chooses, and one
- * that shows what a pack file holds before anything of it enters the library. The file's form is in
- * `packModel.js`.
+ * Packs on screen: a window that makes a pack from the frames, backdrops and tokens the user
+ * chooses, and one that shows what a pack file holds before anything of it enters ATM. A pack is a
+ * zip (`packZip.js`); the older one-file text pack (`packModel.js`) is still read.
  */
 const packs = require('./packModel.js');
+const zip = require('./packZip.js');
 const library = require('./libraryModel.js');
 
 const FOLDER = 'ATM/packs';
 const KINDS = [['frame', 'Frames'], ['backdrop', 'Backdrops']];
+const PLAYS = /\.(webm|mp4)$/i;
+const STILL = ['png', 'jpg', 'webp'];
 const counted = (count, one) => `${count} ${one}${count === 1 ? '' : 's'}`;
+/** "1 frame, 2 backdrops and 3 tokens", without the kinds there are none of. */
+function listed(parts) {
+  const said = parts.filter(([count]) => count > 0).map(([count, one]) => counted(count, one));
+  return said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`;
+}
+const extensionOf = (path) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+
+/**
+ * Asks where on the computer a file goes and writes it there. Answers the file's name, null when
+ * the user backed out, and undefined where this window cannot ask, so that the vault takes the file.
+ */
+async function saveOutside(name, bytes) {
+  if (typeof window.showSaveFilePicker !== 'function') return undefined;
+  let handle;
+  try {
+    handle = await window.showSaveFilePicker({ suggestedName: name, startIn: 'desktop', types: [{ description: 'ATM pack', accept: { 'application/zip': ['.zip'] } }] });
+  } catch (error) {
+    return error && error.name === 'AbortError' ? null : undefined;
+  }
+  const writable = await handle.createWritable();
+  await writable.write(bytes);
+  await writable.close();
+  return handle.name;
+}
 
 module.exports = (obsidian) => {
   const { Modal, Setting, Notice } = obsidian;
 
-  /** Makes a pack. ATM's own frames are left out: every ATM has them. */
+  /**
+   * Makes a pack. ATM's own frames are left out: every ATM has them. `chosen` are the keys of what
+   * starts out chosen: `frame:<id>`, `backdrop:<id>` or `token:<id>`.
+   */
   class PackExport extends Modal {
-    constructor(app, store) {
+    constructor(app, store, chosen) {
       super(app);
       this.store = store;
       this.facts = { name: '', author: '', licence: '', notes: '' };
-      this.chosen = new Set();
+      this.chosen = new Set(chosen || []);
       this.text = '';
+      this.tags = [];
     }
 
     own(kind) {
       return this.store.list(kind).filter((entry) => !entry.builtIn);
     }
 
-    shown(kind) {
-      return library.visible(this.own(kind), { text: this.text });
+    tokens() {
+      return Object.values(this.store.recipes).filter((recipe) => recipe.tokenId && recipe.imagePath).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    /** Whether a frame, backdrop or token passes the search and carries every tag switched on. */
+    passes(thing) {
+      const text = this.text.trim().toLowerCase();
+      const tags = thing.tags.map((tag) => tag.toLowerCase());
+      return this.tags.every((tag) => tags.includes(tag)) && (text === '' || thing.name.toLowerCase().includes(text) || tags.some((tag) => tag.includes(text)) || (thing.folder || '').toLowerCase().includes(text));
+    }
+
+    /** The frames and backdrops the chosen tokens are made with: they go into the pack with them. */
+    needed() {
+      const keys = new Set();
+      for (const recipe of this.tokens()) {
+        if (!this.chosen.has(`token:${recipe.tokenId}`)) continue;
+        const frame = recipe.frame ? this.store.entry('frame', recipe.frame.id) : null;
+        if (frame && !frame.builtIn) keys.add(`frame:${frame.id}`);
+        if (recipe.backdrop && recipe.backdrop.kind === 'image' && this.store.entry('backdrop', recipe.backdrop.id)) keys.add(`backdrop:${recipe.backdrop.id}`);
+      }
+      return keys;
     }
 
     onOpen() {
@@ -36,13 +86,13 @@ module.exports = (obsidian) => {
       this.titleEl.setText('Export a pack');
       const host = this.contentEl;
       host.empty();
-      if (KINDS.every(([kind]) => this.own(kind).length === 0)) {
-        host.createEl('p', { text: 'A pack holds frames and backdrops you added yourself. Add one first, then come back.' });
+      if (KINDS.every(([kind]) => this.own(kind).length === 0) && this.tokens().length === 0) {
+        host.createEl('p', { text: 'A pack holds tokens you made in the studio, and frames and backdrops you added yourself. Make or add one first, then come back.' });
         return;
       }
-      host.createEl('p', { text: 'Choose the frames and backdrops to share. The pack is one file that anyone with ATM can add to their library.', cls: 'atm-pack__lead' });
+      host.createEl('p', { text: 'Choose the frames, backdrops and tokens to share. The pack is one zip file that anyone with ATM can add. A token goes with the picture it was made from and the frame and backdrop it uses, so that whoever adds it can change it in the studio.', cls: 'atm-pack__lead' });
       const field = (name, key, hint) => new Setting(host).setName(name).setDesc(hint).addText((input) => input.setValue(this.facts[key]).onChange((value) => { this.facts[key] = value; }));
-      field('Pack name', 'name', 'Shown to whoever opens the pack, and added to each picture as a tag.');
+      field('Pack name', 'name', 'Shown to whoever opens the pack, and added to everything in it as a tag.');
       field('Made by', 'author', 'Your name or handle, and the artist if that is someone else.');
       field('Licence', 'licence', 'What others may do with the art, for example "Personal use only" or "CC BY 4.0".');
       field('Notes', 'notes', 'Anything else: a link, a thank-you, what the pack is for.');
@@ -51,6 +101,7 @@ module.exports = (obsidian) => {
       search.addEventListener('input', () => { this.text = search.value; this.drawLists(); });
       bar.createEl('button', { text: 'Choose all shown', attr: { type: 'button' } }).addEventListener('click', () => this.all(true));
       bar.createEl('button', { text: 'Choose none', attr: { type: 'button' } }).addEventListener('click', () => this.all(false));
+      this.chips = host.createDiv({ cls: 'atm-library__tags' });
       this.lists = host.createDiv();
       const foot = host.createDiv({ cls: 'atm-pack__foot' });
       this.count = foot.createSpan({ cls: 'atm-pack__count' });
@@ -60,45 +111,90 @@ module.exports = (obsidian) => {
     }
 
     all(on) {
-      for (const [kind] of KINDS) for (const entry of this.shown(kind)) this.chosen[on ? 'add' : 'delete'](`${kind}:${entry.id}`);
+      for (const [kind] of KINDS) for (const entry of this.own(kind).filter((one) => this.passes(one))) this.chosen[on ? 'add' : 'delete'](`${kind}:${entry.id}`);
+      for (const recipe of this.tokens().filter((one) => this.passes(one))) this.chosen[on ? 'add' : 'delete'](`token:${recipe.tokenId}`);
       this.drawLists();
     }
 
+    drawChips() {
+      const everything = [...KINDS.flatMap(([kind]) => this.own(kind)), ...this.tokens()].map((thing) => ({ tags: library.tagsOf(thing.tags) }));
+      const tags = library.allTags(everything);
+      this.tags = this.tags.filter((tag) => tags.includes(tag));
+      this.chips.empty();
+      for (const tag of tags) {
+        const on = this.tags.includes(tag);
+        const chip = this.chips.createEl('button', { text: tag, cls: `atm-chip${on ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(on) } });
+        chip.addEventListener('click', () => { this.tags = on ? this.tags.filter((other) => other !== tag) : [...this.tags, tag]; this.drawLists(); });
+      }
+    }
+
+    tile(grid, key, name, title, picture, held) {
+      const on = held || this.chosen.has(key);
+      const cell = grid.createDiv({ cls: `atm-tile${on ? ' is-picked' : ''}` });
+      const face = cell.createEl('button', { cls: 'atm-tile__face', attr: { type: 'button', 'aria-pressed': String(on), 'aria-label': name, title: held ? 'Goes with a token you chose' : title } });
+      if (picture) face.createEl('img', { attr: { src: picture, alt: '', loading: 'lazy' } });
+      else face.createDiv({ text: '▶', cls: 'atm-panel__moving' });
+      face.disabled = held;
+      face.addEventListener('click', () => { this.chosen[on ? 'delete' : 'add'](key); this.drawLists(); });
+      cell.createDiv({ cls: 'atm-tile__foot' }).createSpan({ text: `${on ? '✓ ' : ''}${name}`, cls: 'atm-tile__name' });
+    }
+
     drawLists() {
+      this.drawChips();
       this.lists.empty();
+      const needed = this.needed();
+      const { adapter } = this.app.vault;
+      const tokens = this.tokens().filter((recipe) => this.passes(recipe));
+      if (tokens.length > 0) {
+        this.lists.createEl('h4', { text: 'Tokens' });
+        const grid = this.lists.createDiv({ cls: 'atm-library__grid' });
+        for (const recipe of tokens) this.tile(grid, `token:${recipe.tokenId}`, recipe.name, [recipe.folder, ...recipe.tags].filter((part) => part !== '').join(', '), PLAYS.test(recipe.imagePath) ? null : adapter.getResourcePath(recipe.imagePath), false);
+      }
       for (const [kind, title] of KINDS) {
-        const entries = this.shown(kind);
+        const entries = this.own(kind).filter((entry) => this.passes(entry) || needed.has(`${kind}:${entry.id}`));
         if (entries.length === 0) continue;
         this.lists.createEl('h4', { text: title });
         const grid = this.lists.createDiv({ cls: 'atm-library__grid' });
-        for (const entry of entries) {
-          const key = `${kind}:${entry.id}`;
-          const on = this.chosen.has(key);
-          const cell = grid.createDiv({ cls: `atm-tile${on ? ' is-picked' : ''}` });
-          const face = cell.createEl('button', { cls: 'atm-tile__face', attr: { type: 'button', 'aria-pressed': String(on), 'aria-label': entry.name, title: entry.pack ? `From the pack "${entry.pack}"` : entry.tags.join(', ') } });
-          face.createEl('img', { attr: { src: this.store.urlOf(kind, entry), alt: '', loading: 'lazy' } });
-          face.addEventListener('click', () => { this.chosen[on ? 'delete' : 'add'](key); this.drawLists(); });
-          cell.createDiv({ cls: 'atm-tile__foot' }).createSpan({ text: `${on ? '✓ ' : ''}${entry.name}`, cls: 'atm-tile__name' });
-        }
+        for (const entry of library.visible(entries, {})) this.tile(grid, `${kind}:${entry.id}`, entry.name, entry.pack ? `From the pack "${entry.pack}"` : entry.tags.join(', '), this.store.urlOf(kind, entry), needed.has(`${kind}:${entry.id}`));
       }
       if (!this.lists.hasChildNodes()) this.lists.createDiv({ text: 'Nothing matches.', cls: 'atm-library__empty' });
-      this.count.setText(this.chosen.size === 0 ? 'Nothing chosen yet.' : `${counted(this.chosen.size, 'picture')} chosen.`);
+      const keys = new Set([...this.chosen, ...needed]);
+      const tokenCount = [...keys].filter((key) => key.startsWith('token:')).length;
+      this.count.setText(keys.size === 0 ? 'Nothing chosen yet.' : `${listed([[keys.size - tokenCount, 'picture'], [tokenCount, 'token']])} chosen.`);
     }
 
     async export() {
-      const picked = [];
-      for (const [kind] of KINDS) for (const entry of this.own(kind)) if (this.chosen.has(`${kind}:${entry.id}`)) picked.push({ kind, entry });
-      if (picked.length === 0) { new Notice('ATM: choose at least one frame or backdrop.'); return; }
+      const keys = new Set([...this.chosen, ...this.needed()]);
+      const items = [];
+      for (const [kind] of KINDS) for (const entry of this.own(kind)) if (keys.has(`${kind}:${entry.id}`)) items.push({ kind, entry });
+      const recipes = this.tokens().filter((recipe) => keys.has(`token:${recipe.tokenId}`));
+      if (items.length + recipes.length === 0) { new Notice('ATM: choose at least one frame, backdrop or token.'); return; }
       if (this.facts.name.trim() === '') { new Notice('ATM: give the pack a name.'); return; }
       this.go.disabled = true;
       try {
-        for (const item of picked) item.data = await this.store.bytes(this.store.pathOf(item.kind, item.entry));
-        const text = packs.buildPack(this.facts, picked);
-        const path = `${FOLDER}/${packs.fileName(this.facts.name)}`;
-        await this.store.write(path, text);
-        const large = text.length > packs.EASY_TO_SEND ? ' Many chats refuse a file this large: a smaller pack is easier to send.' : '';
-        new Notice(`ATM: the pack is at ${path} in your vault (${packs.sizeText(text.length)}).${large}`, 10000);
-        if (typeof this.app.showInFolder === 'function') this.app.showInFolder(path);
+        for (const item of items) item.data = await this.store.bytes(this.store.pathOf(item.kind, item.entry));
+        const tokens = [];
+        const missing = [];
+        for (const recipe of recipes) {
+          try {
+            tokens.push({ recipe, source: await this.store.bytes(recipe.source), art: await this.store.bytes(recipe.imagePath) });
+          } catch (error) {
+            console.warn('[ATM] Left out of the pack, a file of it is gone:', recipe.name, error);
+            missing.push(recipe.name);
+          }
+        }
+        if (items.length + tokens.length === 0) { new Notice('ATM: the files of the chosen tokens are gone from the vault, so there is nothing to pack.'); this.go.disabled = false; return; }
+        const bytes = zip.buildZip(this.facts, items, tokens);
+        const name = zip.fileName(this.facts.name);
+        const outside = await saveOutside(name, bytes);
+        if (outside === null) { this.go.disabled = false; return; }
+        const path = `${FOLDER}/${name}`;
+        if (outside === undefined) await this.store.write(path, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+        const where = outside === undefined ? `is at ${path} in your vault` : `was saved as ${outside}`;
+        const heavy = bytes.length > zip.HEAVY ? ' A pack this large is slow to send and to open: several smaller ones are easier.' : '';
+        const gone = missing.length > 0 ? ` Left out, because a file of theirs is gone from the vault: ${missing.join(', ')}.` : '';
+        new Notice(`ATM: the pack ${where} (${packs.sizeText(bytes.length)}).${heavy}${gone}`, 10000);
+        if (outside === undefined && typeof this.app.showInFolder === 'function') this.app.showInFolder(path);
         this.close();
       } catch (error) {
         console.error('[ATM] Could not export the pack', error);
@@ -108,7 +204,7 @@ module.exports = (obsidian) => {
     }
   }
 
-  /** Shows a pack that was read, and adds what the library does not hold of it when the user says so. */
+  /** Shows a pack that was read, and adds what ATM does not hold of it when the user says so. */
   class PackImport extends Modal {
     constructor(app, store, pack, left) {
       super(app);
@@ -116,18 +212,34 @@ module.exports = (obsidian) => {
       this.pack = pack;
       this.left = left;
       this.urls = [];
+      this.collection = '';
     }
 
     fresh() {
       return this.pack.items.filter((item) => !packs.has(this.store.list(item.kind), this.pack, item));
     }
 
-    onOpen() {
+    freshTokens() {
+      const kept = Object.values(this.store.recipes);
+      return this.pack.tokens.filter((token) => !zip.hasToken(kept, this.pack, token));
+    }
+
+    urlOf(bytes) {
+      const url = URL.createObjectURL(new Blob([bytes]));
+      this.urls.push(url);
+      return url;
+    }
+
+    async onOpen() {
       const { pack } = this;
       this.modalEl.addClass('atm-pack');
       this.titleEl.setText(`Pack: ${pack.name}`);
       const host = this.contentEl;
       host.empty();
+      // Nothing is waited for where the pack holds no token: the window is then drawn at once
+      let collections = [];
+      if (pack.tokens.length > 0) collections = await this.store.collections();
+      this.collection = collections.includes(this.store.lastCollection) ? this.store.lastCollection : (collections[0] || '');
       const facts = host.createEl('dl', { cls: 'atm-pack__facts' });
       for (const [label, value] of [['Made by', pack.author], ['Licence', pack.licence], ['Notes', pack.notes]]) {
         if (value === '') continue;
@@ -136,25 +248,42 @@ module.exports = (obsidian) => {
       }
       if (pack.licence === '') host.createEl('p', { text: 'This pack states no licence. Ask its maker what you may do with the art.', cls: 'atm-pack__lead' });
       const fresh = this.fresh();
+      const freshTokens = this.freshTokens();
+      if (pack.tokens.length > 0) {
+        host.createEl('h4', { text: `Tokens (${pack.tokens.length})` });
+        const grid = host.createDiv({ cls: 'atm-library__grid' });
+        for (const token of pack.tokens) {
+          const cell = grid.createDiv({ cls: `atm-tile${freshTokens.includes(token) ? '' : ' is-there'}` });
+          const face = cell.createDiv({ cls: 'atm-tile__face' });
+          if (PLAYS.test(`.${token.finished.extension}`)) face.createDiv({ text: '▶', cls: 'atm-panel__moving' });
+          else face.createEl('img', { attr: { src: this.urlOf(token.finished.bytes), alt: '' } });
+          cell.createDiv({ cls: 'atm-tile__foot' }).createSpan({ text: token.name, cls: 'atm-tile__name', attr: { title: [token.folder, ...token.tags].filter((part) => part !== '').join(', ') } });
+        }
+        if (collections.length === 0) host.createEl('p', { text: 'Atlas has no collection yet, and a token needs one to go into. Make a collection in Atlas, then open this pack again for its tokens. Its frames and backdrops can be added now.', cls: 'atm-pack__lead' });
+        else if (freshTokens.length > 0) new Setting(host).setName('Collection').setDesc('The Atlas collection the tokens go into, each in the folder the pack names for it.').addDropdown((dropdown) => {
+          for (const name of collections) dropdown.addOption(name, name);
+          dropdown.setValue(this.collection).onChange((value) => { this.collection = value; });
+        });
+      }
       for (const [kind, title] of KINDS) {
         const items = pack.items.filter((item) => item.kind === kind);
         if (items.length === 0) continue;
         host.createEl('h4', { text: `${title} (${items.length})` });
         const grid = host.createDiv({ cls: 'atm-library__grid' });
         for (const item of items) {
-          const url = URL.createObjectURL(new Blob([item.bytes]));
-          this.urls.push(url);
           const cell = grid.createDiv({ cls: `atm-tile${fresh.includes(item) ? '' : ' is-there'}` });
-          cell.createDiv({ cls: 'atm-tile__face' }).createEl('img', { attr: { src: url, alt: '' } });
+          cell.createDiv({ cls: 'atm-tile__face' }).createEl('img', { attr: { src: this.urlOf(item.bytes), alt: '' } });
           cell.createDiv({ cls: 'atm-tile__foot' }).createSpan({ text: item.name, cls: 'atm-tile__name', attr: { title: item.tags.join(', ') } });
         }
       }
       const foot = host.createDiv({ cls: 'atm-pack__foot' });
-      const there = pack.items.length - fresh.length;
-      const notes = [there > 0 ? `${there} already in your library.` : '', this.left > 0 ? `${counted(this.left, 'item')} of the pack could not be read as a picture and ${this.left === 1 ? 'is' : 'are'} left out.` : ''];
-      foot.createSpan({ text: notes.filter((note) => note !== '').join(' '), cls: 'atm-pack__count' });
-      const go = foot.createEl('button', { text: fresh.length === 0 ? 'Nothing new to add' : `Add ${counted(fresh.length, 'picture')} to my library`, cls: 'mod-cta', attr: { type: 'button' } });
-      go.disabled = fresh.length === 0;
+      const tokensToAdd = this.collection === '' ? 0 : freshTokens.length;
+      const there = pack.items.length - fresh.length + pack.tokens.length - freshTokens.length;
+      const notes = [there > 0 ? `${there} already in your library.` : '', this.left > 0 ? `${counted(this.left, 'item')} of the pack could not be read and ${this.left === 1 ? 'is' : 'are'} left out.` : ''];
+      this.count = foot.createSpan({ text: notes.filter((note) => note !== '').join(' '), cls: 'atm-pack__count' });
+      const nothing = fresh.length + tokensToAdd === 0;
+      const go = foot.createEl('button', { text: nothing ? 'Nothing new to add' : `Add ${listed([[fresh.length, 'picture'], [tokensToAdd, 'token']])} to my library`, cls: 'mod-cta', attr: { type: 'button' } });
+      go.disabled = nothing;
       go.addEventListener('click', () => { go.disabled = true; this.add(); });
     }
 
@@ -162,21 +291,48 @@ module.exports = (obsidian) => {
       for (const url of this.urls) URL.revokeObjectURL(url);
     }
 
-    /** A picture that does not open is left out: its first bytes can lie. */
-    async add() {
-      const good = [];
-      for (const item of this.fresh()) {
-        try {
-          (await createImageBitmap(new Blob([item.bytes]))).close();
-          good.push({ kind: item.kind, facts: packs.entryFacts(this.pack, item), data: item.bytes.buffer, extension: item.extension });
-        } catch {
-          console.warn('[ATM] Left out of the pack, not a picture:', item.name);
-        }
-      }
+    /** Whether bytes open as a picture: their first bytes can lie. A moving picture is taken by its first bytes. */
+    async opens(bytes, extension) {
+      if (!STILL.includes(extension)) return true;
       try {
+        (await createImageBitmap(new Blob([bytes]))).close();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async add() {
+      const { pack } = this;
+      // A zip's pictures are views into the one file: each is copied out for the vault
+      const dataOf = (bytes) => bytes.slice().buffer;
+      try {
+        const good = [];
+        for (const item of this.fresh()) {
+          if (await this.opens(item.bytes, item.extension)) good.push({ item, kind: item.kind, facts: packs.entryFacts(pack, item), data: dataOf(item.bytes), extension: item.extension });
+          else console.warn('[ATM] Left out of the pack, not a picture:', item.name);
+        }
+        const tokens = [];
+        for (const token of this.collection === '' ? [] : this.freshTokens()) {
+          if ((await this.opens(token.source.bytes, token.source.extension)) && (await this.opens(token.finished.bytes, token.finished.extension))) tokens.push(token);
+          else console.warn('[ATM] Left out of the pack, not a picture:', token.name);
+        }
         const added = await this.store.addAll(good);
-        const frames = added.filter((entry) => entry.id.startsWith('frame-')).length;
-        new Notice(`ATM: added ${counted(frames, 'frame')} and ${counted(added.length - frames, 'backdrop')} from "${this.pack.name}".`);
+        // A token's frame and backdrop by the ids they have here: those just added, and those of this pack added before
+        const ids = new Map();
+        for (const item of pack.items) {
+          const held = this.store.list(item.kind).find((entry) => entry.pack === pack.name && entry.name === item.name);
+          if (item.key && held) ids.set(`${item.kind}:${item.key}`, held.id);
+        }
+        added.forEach((entry, at) => { if (good[at].item.key) ids.set(`${good[at].kind}:${good[at].item.key}`, entry.id); });
+        const kept = await this.store.importTokens(tokens.map((token) => ({
+          facts: zip.tokenFacts(pack, token, this.collection, ids),
+          source: { data: dataOf(token.source.bytes), extension: token.source.extension },
+          finished: { data: dataOf(token.finished.bytes), extension: token.finished.extension },
+        })), (done) => this.count.setText(`Adding token ${done} of ${tokens.length}…`));
+        const frames = good.filter((one) => one.kind === 'frame').length;
+        const what = pack.tokens.length === 0 ? `${counted(frames, 'frame')} and ${counted(added.length - frames, 'backdrop')}` : listed([[frames, 'frame'], [added.length - frames, 'backdrop'], [kept.length, 'token']]) || 'nothing';
+        new Notice(`ATM: added ${what} from "${pack.name}".`);
         this.close();
       } catch (error) {
         console.error('[ATM] Could not add the pack', error);
@@ -185,23 +341,34 @@ module.exports = (obsidian) => {
     }
   }
 
-  /** Opens the review of a pack from its file's text. */
-  function openPack(app, store, text) {
-    const read = packs.readPack(text);
+  /** Reads a pack file: a zip, or the text of an older pack, as text or as bytes. */
+  function readAny(data) {
+    if (typeof data === 'string') return packs.readPack(data);
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    return zip.isZip(bytes) ? zip.readZip(bytes) : packs.readPack(new TextDecoder().decode(bytes));
+  }
+
+  /** Opens the review of a pack from its file's contents. Answers when the window is open, or was not opened. */
+  async function openPack(app, store, data) {
+    const read = readAny(data);
     if (read.error) { new Notice(`ATM: ${read.error}`); return; }
-    new PackImport(app, store, read.pack, read.left).open();
+    await new PackImport(app, store, { ...read.pack, tokens: read.pack.tokens || [] }, read.left).open();
   }
 
   /** Asks for a pack file from the computer. */
   function choosePack(app, store, host) {
-    const input = host.createEl('input', { attr: { type: 'file', accept: `.${packs.EXTENSION}` }, cls: 'atm-hidden' });
+    const input = host.createEl('input', { attr: { type: 'file', accept: `.zip,.${packs.EXTENSION}` }, cls: 'atm-hidden' });
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
       input.remove();
-      if (file) openPack(app, store, await file.text());
+      if (file) openPack(app, store, await file.arrayBuffer());
     });
     input.click();
   }
 
-  return { PackExport, PackImport, openPack, choosePack, isPack: (name) => String(name).toLowerCase().endsWith(`.${packs.EXTENSION}`) };
+  const isPack = (name) => [packs.EXTENSION, zip.EXTENSION].some((extension) => String(name).toLowerCase().endsWith(`.${extension}`));
+  /** A file that may be a pack: one named as a pack, or any zip, which says what it is when it is opened. */
+  const mayBePack = (name) => isPack(name) || String(name).toLowerCase().endsWith('.zip');
+
+  return { PackExport, PackImport, openPack, choosePack, isPack, mayBePack };
 };

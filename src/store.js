@@ -53,6 +53,8 @@ module.exports = (obsidian) => class Store {
 
   /** Other keys in the plugin's data (an earlier version's cutouts) stay as they are. */
   async save() {
+    // Many tokens added at once are written down once, at the end
+    if (this.held) return;
     const data = (await this.plugin.loadData()) || {};
     await this.plugin.saveData({ ...data, frames: this.frames, backdrops: this.backdrops, recipes: this.recipes, folders: this.folders, lastCollection: this.lastCollection, templates: this.templates, lastTemplate: this.lastTemplate });
     for (const listener of this.listeners) listener();
@@ -339,6 +341,32 @@ module.exports = (obsidian) => class Store {
     // A token made anew says which template the next one starts with; a change to an older token does not
     if (!recipe.tokenId) this.lastTemplate = this.template(kept.template) ? kept.template : '';
     await this.save();
+    return kept;
+  }
+
+  /**
+   * Adds tokens that came ready-made, as a pack brings them: each `{ facts, source, finished }`, a
+   * recipe without its source picture and the bytes and extension of that picture and of the finished
+   * token. The source is kept as for a token made here, so that each can be opened in the studio.
+   * `each(done)` is told after every token. Answers the recipes as kept; the plugin's data is written once.
+   */
+  async importTokens(list, each) {
+    const kept = [];
+    // What the next token made in the studio starts with is the user's, not the pack's
+    const { lastCollection, lastTemplate } = this;
+    this.held = true;
+    try {
+      for (const { facts, source, finished } of list) {
+        const path = await this.keepSource(facts.name || 'token', source.data, source.extension);
+        const recipe = readRecipe({ ...facts, source: path });
+        kept.push(await this.saveToken(recipe, finished.data, finished.extension));
+        if (each) each(kept.length);
+      }
+    } finally {
+      this.held = false;
+      Object.assign(this, { lastCollection, lastTemplate });
+      await this.save();
+    }
     return kept;
   }
 

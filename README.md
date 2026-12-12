@@ -21,7 +21,8 @@ Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed
 - **Atlas' own tokens.** "Atlas tokens…" in the side panel lists every token in your collections. A token ATM did not make can get a ring around the picture Atlas keeps ("Add a ring in ATM") or new art ("Replace art in ATM"). It stays the same token: its name, its collection, its statblock and its place on your maps.
 - **Smaller pictures.** **Convert a collection's token art to WebP** (command palette, or the button in "Atlas tokens…") writes a collection's PNG and JPEG token pictures again as WebP, as Atlas does with what it imports. It tells you first what it will touch. Tokens keep their place on your maps, and the pictures as they were go to Obsidian's trash.
 - **Find.** The side panel lists your tokens by folder, with a search, tags and the ten you used last. ATM's folders are Atlas' own token folders.
-- **Packs.** Export frames and backdrops you made as one `.atmpack` file, and add a pack someone gave you after a look at what is in it.
+- **Add a folder.** "Add a folder…" in the side panel takes a whole folder of frames or backdrops from your computer: one list with each picture, a name from its file name, and tags, added to your libraries in one go.
+- **Packs.** Export tokens, frames and backdrops as one zip file, `<name>.atmpack.zip`, and add a pack someone gave you after a look at what is in it. A token from a pack arrives named, tagged and framed, and opens in the studio like one you made.
 
 ## Install
 
@@ -35,9 +36,16 @@ ATM is in Obsidian's community plugins.
 
 Click the ribbon icon, or run **New token in the studio** from the command palette. **Open the token panel** docks the side panel with your tokens, frames and backdrops.
 
+## Sharing a pack
+
+- **Make one.** "Export a pack…" in the side panel. Choose tokens, frames and backdrops by hand, by search, or by switching on a tag and pressing "Choose all shown". Give the pack a name, your name and a licence, and save the zip.
+- **What a token brings.** The finished token, the picture it was made from, its studio settings, and the frame and backdrop it uses. That is what lets others change it, and it means the original art is in the pack.
+- **Add one.** "Import a pack…", or drop the zip on the side panel. ATM shows what the pack holds, who made it and under which licence before anything is added. Tokens go into the Atlas collection you choose; what you already have from that pack is left out.
+- **By hand.** A pack is an ordinary zip: `atmpack.json` beside `frames/`, `backdrops/` and `tokens/`. Open one ATM made to see the form.
+
 ## Where your files are
 
-- Frames, backdrops, the pictures tokens are made from and exported packs lie in the vault's `ATM` folder.
+- Frames, backdrops and the pictures tokens are made from lie in the vault's `ATM` folder. So does an exported pack where Obsidian cannot ask you for a place on your computer.
 - Finished tokens lie where Atlas keeps tokens: their pictures in `atlas-vtt/assets` or in a collection's token folder, their records in `atlas-vtt/collections/<collection>/tokens`.
 - Names, tags, stars and every token's recipe are in the plugin's own data file.
 
@@ -49,7 +57,7 @@ Tested with Atlas VTT 0.23.0. ATM uses only the files Atlas keeps its tokens in,
 
 ## Privacy
 
-ATM works offline. It makes no network request, has no telemetry and needs no account. A pack is a file you hand on yourself.
+ATM works offline. It makes no network request, has no telemetry and needs no account. A pack is a file you hand on yourself: to share one by link, upload the zip where you like and link to it.
 
 ## Limits
 

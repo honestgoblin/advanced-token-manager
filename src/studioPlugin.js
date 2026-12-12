@@ -1,7 +1,7 @@
 /*
  * Puts the token studio into Obsidian: the ways in (ribbon icon, commands, an image's menu in the
- * file list, the picker of Atlas' tokens) and the side panel, and the commands that share frames and
- * backdrops as a pack. None of it needs Atlas' plugin API; the studio writes the files Atlas reads.
+ * file list, the picker of Atlas' tokens) and the side panel, and the commands that add a folder of
+ * frames or backdrops and share tokens, frames and backdrops as a pack. None of it needs Atlas' plugin API; the studio writes the files Atlas reads.
  */
 const makeStore = require('./store.js');
 const makeGrid = require('./libraryGrid.js');
@@ -9,6 +9,7 @@ const makeStudio = require('./studio.js');
 const makePanel = require('./panel.js');
 const makeTokens = require('./tokenList.js');
 const makePacks = require('./packs.js');
+const makeIntake = require('./folderIntake.js');
 const makeConvert = require('./convertWindow.js');
 const makeMask = require('./maskEditor.js');
 const steps = require('./studioSteps.js');
@@ -19,7 +20,7 @@ const PICTURE_FILE = /\.(png|jpe?g|webp|gif|webm|mp4)$/i;
 const ICON = 'circle-user-round';
 
 module.exports = async function install(plugin, obsidian, CutoutEditor) {
-  const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), ...makeConvert(obsidian), ...makeMask(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
+  const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), ...makeIntake(obsidian), ...makeConvert(obsidian), ...makeMask(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
   const Store = makeStore(obsidian);
   const Studio = makeStudio(obsidian, parts);
   const Panel = makePanel(obsidian, parts);
@@ -36,6 +37,8 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
     workspace.revealLeaf(leaf);
   };
 
+  /** Asks for a folder of frames or backdrops on the computer; what is added can go on into a pack. */
+  plugin.addFolder = (host, kind) => parts.chooseFolder(plugin.app, plugin.store, host, { kind, exportPack: (keys) => new parts.PackExport(plugin.app, plugin.store, keys).open() });
   plugin.openConvert = () => new parts.ConvertArt(plugin.app, plugin.store).open();
   plugin.openAtlasTokens = (only) => new parts.AtlasTokens(plugin.app, plugin, only).open();
   /** Opens the Atlas token a file belongs to, its record or its art; says so when the file is no token's. */
@@ -60,11 +63,12 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   plugin.addCommand({ id: 'convert-webp', name: 'Convert a collection\'s token art to WebP', callback: () => plugin.openConvert() });
   plugin.addCommand({ id: 'rings-off', name: 'Take Atlas\' ring off placed tokens', callback: () => ringsOff() });
   plugin.addCommand({ id: 'open-panel', name: 'Open the token panel', callback: () => plugin.openPanel() });
-  plugin.addCommand({ id: 'export-pack', name: 'Export a pack of frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
-  plugin.addCommand({ id: 'import-pack', name: 'Import a pack of frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });
+  plugin.addCommand({ id: 'add-folder', name: 'Add a folder of frames or backdrops', callback: () => plugin.addFolder(activeDocument.body, 'frame') });
+  plugin.addCommand({ id: 'export-pack', name: 'Export a pack of tokens, frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
+  plugin.addCommand({ id: 'import-pack', name: 'Import a pack of tokens, frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });
   plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu, file) => {
     if (!(file instanceof obsidian.TFile)) return;
-    if (parts.isPack(file.path)) menu.addItem((item) => item.setTitle('Add this pack to ATM').setIcon(ICON).onClick(async () => parts.openPack(plugin.app, plugin.store, await plugin.app.vault.adapter.read(file.path))));
+    if (parts.isPack(file.path)) menu.addItem((item) => item.setTitle('Add this pack to ATM').setIcon(ICON).onClick(async () => parts.openPack(plugin.app, plugin.store, await plugin.app.vault.adapter.readBinary(file.path))));
     if (file.path.startsWith(`${atlas.ASSETS_FOLDER}/`) || file.path.startsWith(`${atlas.COLLECTIONS_FOLDER}/`)) {
       if (PICTURE_FILE.test(file.path) || atlas.isTokenRecordPath(file.path)) menu.addItem((item) => item.setTitle('Open this Atlas token in ATM').setIcon(ICON).onClick(() => openTokenAt(file.path)));
     }

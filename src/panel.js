@@ -1,6 +1,7 @@
 /*
  * ATM's side panel, docked in Obsidian's sidebar: the tokens made in the studio (`tokenList.js`)
- * and the frame and backdrop libraries, with the way to share them as a pack (`packs.js`).
+ * and the frame and backdrop libraries, with the ways to add a folder of pictures (`folderIntake.js`)
+ * and to share tokens, frames and backdrops as a pack (`packs.js`).
  */
 const VIEW = 'atm-panel';
 const TABS = [['tokens', 'Tokens'], ['frame', 'Frames'], ['backdrop', 'Backdrops']];
@@ -29,7 +30,7 @@ module.exports = (obsidian, parts) => {
         const file = event.dataTransfer && event.dataTransfer.files[0];
         if (!file) return;
         event.preventDefault();
-        if (parts.isPack(file.name)) file.text().then((text) => parts.openPack(this.app, this.plugin.store, text));
+        if (parts.mayBePack(file.name)) file.arrayBuffer().then((data) => parts.openPack(this.app, this.plugin.store, data));
         else this.plugin.openStudio({ file });
       });
       this.draw();
@@ -51,12 +52,11 @@ module.exports = (obsidian, parts) => {
       }
       const body = host.createDiv({ cls: 'atm-panel__body' });
       if (this.tab === 'tokens') parts.tokenList(this.app, this.plugin, body, this.view);
-      else {
-        parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
-        const share = host.createDiv({ cls: 'atm-panel__packs' });
-        share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
-        share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
-      }
+      else parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
+      const share = host.createDiv({ cls: 'atm-panel__packs' });
+      if (this.tab !== 'tokens') share.createEl('button', { text: 'Add a folder…', attr: { type: 'button', title: 'Add every picture of a folder on your computer in one go.' } }).addEventListener('click', () => this.plugin.addFolder(share, this.tab));
+      share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
+      share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
     }
   };
 };

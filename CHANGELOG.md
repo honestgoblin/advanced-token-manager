@@ -4,6 +4,26 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+### Added
+
+- Add a folder of frames or backdrops in one go. "Add a folder…" on the side panel's Frames and Backdrops tabs (or **Add a folder of frames or backdrops** in the command palette) asks for a folder on your computer and lists its pictures: each with its picture, its file name, a name taken from the file name that you can type over, and tags. Set tags for all of them at once, use the names of the folders inside as tags, untick what you do not want, and send a single picture to the other library. "Add to library" puts them all into your libraries; a frame's opening and whether it takes a colour are measured as for a frame added alone. "Add to library and export as a pack…" does the same and then opens the pack export with those pictures chosen.
+- Tokens in packs. "Export a pack…" now also lists the tokens you made in the studio, and is on the side panel's Tokens tab too. A token goes into the pack with the picture it was made from, its studio settings and the frame and backdrop it uses, which are added to the pack for you. Whoever adds the pack gets the token named, tagged, sized, framed and in its folder, in the Atlas collection they choose, and can open it in the studio to change it.
+- Choose what goes into a pack by tag: the export window shows your tags as chips. Switch one on and "Choose all shown" takes everything that carries it.
+
+### Changed
+
+- A pack is now a zip file, `<name>.atmpack.zip`, with every picture a file of its own beside an `atmpack.json` that names them. It uploads anywhere a zip does, and a pack can be far larger than before. Packs of the older kind, `.atmpack`, are still added as before; ATM no longer makes them.
+- "Export pack" asks where on your computer to save the zip, the Desktop to begin with. Where Obsidian cannot ask, the pack goes to `ATM/packs` in the vault as before.
+- A zip dropped on the side panel is opened as a pack. "Import a pack…" takes `.zip` and `.atmpack` files.
+
+### Known limits
+
+- A pack with tokens gives away the pictures the tokens were made from: that is what lets others change them. Leave a token out of a pack if its original art should stay with you.
+- A pack's tokens get the pack's name and the maker's tags. Atlas lists a token under a tag only once the collection has a tag of that name: make it in Atlas' asset manager, as for a tag typed in the studio.
+- Templates do not travel in a pack. A token from a pack keeps its look, but names no template.
+- ATM still makes no network request. To share a pack by link, upload the zip wherever you like and link to it; whoever follows the link downloads the zip and adds it with "Import a pack…".
+- A pack takes at most 500 frames and backdrops and 500 tokens, and "Add a folder…" takes 500 pictures in one go.
+
 ## 0.1.5 - 2026-12-11
 
 ### Changed

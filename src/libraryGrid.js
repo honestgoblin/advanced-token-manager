@@ -13,6 +13,13 @@ const WORDS = {
 };
 const PICTURES = 'image/png,image/webp,image/jpeg';
 
+/** What a frame's picture says of itself: how wide its opening is and whether it is grey and so takes a colour. */
+function frameFacts(bitmap) {
+  const side = Math.min(512, bitmap.width);
+  const pixels = pixelsOf(bitmap, side, Math.round(side * bitmap.height / bitmap.width));
+  return { opening: measure.measureOpening(pixels.data, pixels.width, pixels.height), tint: measure.isGreyscale(pixels.data) };
+}
+
 module.exports = (obsidian) => {
   const { Modal, Setting, Notice, Menu } = obsidian;
 
@@ -81,12 +88,7 @@ module.exports = (obsidian) => {
         const bitmap = await createImageBitmap(file);
         this.file = file;
         if (this.facts.name === '') this.facts.name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-        if (this.kind === 'frame') {
-          const side = Math.min(512, bitmap.width);
-          const pixels = pixelsOf(bitmap, side, Math.round(side * bitmap.height / bitmap.width));
-          this.facts.opening = measure.measureOpening(pixels.data, pixels.width, pixels.height);
-          this.facts.tint = measure.isGreyscale(pixels.data);
-        }
+        if (this.kind === 'frame') Object.assign(this.facts, frameFacts(bitmap));
         bitmap.close();
         this.show(URL.createObjectURL(file));
         this.drawFields();
@@ -181,3 +183,5 @@ module.exports = (obsidian) => {
 
   return { libraryGrid, EntryDialog };
 };
+
+module.exports.frameFacts = frameFacts;
