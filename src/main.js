@@ -12,6 +12,8 @@ const PICTURES = {
   'metallic.webp': require('./rings/metallic.webp'),
   'wispy.webp': require('./rings/wispy.webp'),
   'smokey.webp': require('./rings/smokey.webp'),
+  'eclipse.webp': require('./rings/eclipse.webp'),
+  'sunburst.webp': require('./rings/sunburst.webp'),
   'stone.webp': require('./rings/stone.webp'),
 };
 

@@ -8,11 +8,13 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 - The studio's Finish step offers the tags the chosen collection has for tokens in Atlas' asset manager. Switch them on and off, and the token is listed under them in Atlas.
 - A contributing guide, [CONTRIBUTING.md](CONTRIBUTING.md).
+- Two more frames come with ATM: Sunburst, a bevelled band with rays, and Eclipse, a band with a clean inner circle and smoke outside it.
 
 ### Changed
 
 - A token's tags keep their capitals, in the studio and in ATM's side panel. The side panel's search still ignores them.
 - The Tags row of the Finish step sits below the collection, since the tags on offer are that collection's.
+- The Wispy frame has a thicker, rounded band, and a slightly smaller opening for the art. Tokens made with it keep the look they have; one edited in the studio is redrawn with the new frame.
 
 ### Fixed
 
