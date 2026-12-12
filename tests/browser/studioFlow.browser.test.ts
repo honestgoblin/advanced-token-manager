@@ -476,7 +476,16 @@ describe('the frame library', () => {
     expect(kept.tint).toBe(false);
     expect(kept.opening).toBeCloseTo(0.7, 1);
     await vi.waitFor(() => expect(studio().querySelector('button[aria-label="brass cogs"]')).not.toBeNull());
-    expect([...studio().querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['brass', 'steampunk']);
+    // The picker's tags wait behind "Filter by tag", and stay open through a choice, which draws the step anew
+    expect(studio().querySelector('.atm-library__tags')).toBeNull();
+    expect(studio().querySelector('.atm-tokens__filterhead')!.textContent).toBe('▸ Filter by tag2 tags');
+    studio().querySelector<HTMLElement>('.atm-tokens__filterhead')!.click();
+    expect([...studio().querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['brass1', 'steampunk1']);
+    byText(studio(), '.atm-library__tags .atm-chip', 'brass').click();
+    studio().querySelector<HTMLElement>('button[aria-label="brass cogs"]')!.click();
+    expect(studio().querySelector('.atm-tokens__filterhead')!.textContent).toBe('▾ Filter by tag1 on: brass');
+    expect([...studio().querySelectorAll('.atm-tile__name')].map((name) => name.textContent)).toEqual(['brass cogs']);
+    studio().querySelector<HTMLElement>('.atm-tokens__filterclear')!.click();
     studio().querySelector<HTMLElement>('button[aria-label="brass cogs: make a favourite"]')!.click();
     await vi.waitFor(async () => expect((await plugin.loadData()).frames.find((frame) => frame.name === 'brass cogs')!.star).toBe(true));
     await vi.waitFor(() => expect(studio().querySelector('.atm-library__grid .atm-tile:nth-child(2) .atm-tile__name')!.textContent).toBe('brass cogs'));
@@ -518,8 +527,30 @@ describe('the panel\'s list of tokens', () => {
     expect(impRecipe.imagePath).toMatch(/^atlas-vtt\/collections\/Default\/tokens\/Monsters\/Fiends\/imp_\d+_[a-z0-9]+\.webp$/);
     expect(vault.files.has(impRecipe.imagePath)).toBe(true);
     expect(Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'guard')!.imagePath).toMatch(/^atlas-vtt\/assets\//);
-    expect(titles(host)).toEqual(['Recent', 'Folders', 'Not in a folder']);
+    expect(titles(host)).toEqual([]);
+    // The folders wait behind one row with their number, closed at the top until it is clicked
+    const folders = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__folders > button')!;
+    expect([folders().textContent, folders().getAttribute('aria-expanded')]).toEqual(['▸ Folders3', 'false']);
+    expect(host.querySelector('.atm-tokens__add')).toBeNull();
+    folders().click();
+    expect(folders().getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.atm-tokens__add')!.textContent).toBe('+ New folder');
+    // The tokens used last are open to begin with, behind a row that closes them
+    const recent = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__recent > button')!;
+    expect([recent().textContent, recent().getAttribute('aria-expanded')]).toEqual(['▾ Recent2', 'true']);
+    recent().click();
+    expect([recent().textContent, recent().getAttribute('aria-expanded')]).toEqual(['▸ Recent2', 'false']);
+    expect(shown(host)).toEqual([]);
+    recent().click();
+    // The tokens filed nowhere wait behind one row with their number, closed until it is clicked
+    const loose = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__loose > button')!;
+    expect([loose().textContent, loose().getAttribute('aria-expanded')]).toEqual(['▸ Not in a folder1', 'false']);
+    expect(shown(host)).toEqual(['guard', 'imp']);
+    loose().click();
+    expect([loose().textContent, loose().getAttribute('aria-expanded')]).toEqual(['▾ Not in a folder1', 'true']);
     expect(shown(host)).toEqual(['guard', 'imp', 'guard']);
+    loose().click();
+    expect(shown(host)).toEqual(['guard', 'imp']);
     expect(byText(host, '.atm-tokens__folder', 'Monsters').textContent).toBe('Monsters1');
 
     byText(host, '.atm-tokens__folder', 'Monsters').click();
@@ -532,8 +563,21 @@ describe('the panel\'s list of tokens', () => {
     expect(titles(host)).toEqual(['Found']);
     expect(shown(host)).toEqual(['imp']);
     type(host.querySelector<HTMLInputElement>('input[type=search]')!, '');
+    // The tags wait behind "Filter by tag", which says how many there are and, once one is on, which
+    const filter = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__filterhead')!;
+    expect([filter().textContent, filter().getAttribute('aria-expanded')]).toEqual(['▸ Filter by tag2 tags', 'false']);
+    expect(host.querySelector('.atm-library__tags')).toBeNull();
+    filter().click();
+    expect(host.querySelector('.atm-tokens__filterhint')!.textContent).toContain('Click a tag to show only the tokens that carry it');
+    expect([...host.querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['Fire1', 'small1']);
     byText(host, '.atm-library__tags .atm-chip', 'Fire').click();
     expect(shown(host)).toEqual(['imp']);
+    filter().click();
+    expect(filter().textContent).toBe('▸ Filter by tag1 on: Fire');
+    expect(shown(host)).toEqual(['imp']);
+    host.querySelector<HTMLElement>('.atm-tokens__filterclear')!.click();
+    expect(filter().textContent).toBe('▸ Filter by tag2 tags');
+    expect(host.querySelector('.atm-tokens__filterclear')).toBeNull();
   });
 
   it('offers the tags the collection registers in Atlas, and writes a token\'s tags as Atlas spells them', async () => {
@@ -590,6 +634,7 @@ describe('the panel\'s list of tokens', () => {
     expect(read.writtenFor).toBe('Default');
     await vi.waitFor(async () => expect(Object.values((await plugin.loadData()).recipes)[0]).toMatchObject({ collection: 'Default', folder: 'NPCs', imagePath: filed }));
     redraw();
+    host.querySelector<HTMLElement>('.atm-tokens__folders > button')!.click();
     byText(host, '.atm-tokens__folder', 'NPCs').click();
     expect(shown(host)).toEqual(['imp']);
   });

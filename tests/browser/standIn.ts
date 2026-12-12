@@ -2,11 +2,16 @@
 // stand-in for the parts of Obsidian they are handed. Its source is plain CommonJS that a build bundles; here each file is read as text and run with a `require`
 // of its own. The stand-in is real DOM: a test clicks and types as a user would.
 
+import * as fflate from 'fflate';
+
 const SOURCES = import.meta.glob<string>('../../src/*.js', { query: '?raw', import: 'default', eager: true });
 const RINGS = import.meta.glob<string>('../../src/rings/*.webp', { query: '?url', import: 'default', eager: true });
 const loaded = new Map<string, unknown>();
+/** What the plugin requires from outside its own files, which its build bundles in. */
+const BUNDLED: Record<string, unknown> = { fflate };
 
 export function loadAtm<T>(name: string): T {
+  if (name in BUNDLED) return BUNDLED[name] as T;
   const file = name.replace('./', '');
   if (loaded.has(file)) return loaded.get(file) as T;
   const source = SOURCES[`../../src/${file}`];

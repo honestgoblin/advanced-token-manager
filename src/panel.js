@@ -1,6 +1,7 @@
 /*
  * ATM's side panel, docked in Obsidian's sidebar: the tokens made in the studio (`tokenList.js`)
- * and the frame and backdrop libraries, with the way to share them as a pack (`packs.js`).
+ * and the frame and backdrop libraries, with the ways to add a folder of pictures (`folderIntake.js`)
+ * and to share tokens, frames and backdrops as a pack (`packs.js`).
  */
 const VIEW = 'atm-panel';
 const TABS = [['tokens', 'Tokens'], ['frame', 'Frames'], ['backdrop', 'Backdrops']];
@@ -13,8 +14,10 @@ module.exports = (obsidian, parts) => {
       super(leaf);
       this.plugin = plugin;
       this.tab = 'tokens';
-      /** What the token list shows: kept here so that it survives a redraw. */
+      /** What the token list shows: kept here so that it survives a redraw. `tagsOpen` is whether the filter by tag shows its tags; `recent`, `folders` and `loose` are whether "Recent", "Folders" and "Not in a folder" are open, once the user has clicked them. */
       this.view = { text: '', tags: [], folder: '' };
+      /** What each library shows: its search, the tags switched on and whether the filter by tag is open. */
+      this.libraries = { frame: {}, backdrop: {} };
     }
 
     getViewType() { return VIEW; }
@@ -29,7 +32,7 @@ module.exports = (obsidian, parts) => {
         const file = event.dataTransfer && event.dataTransfer.files[0];
         if (!file) return;
         event.preventDefault();
-        if (parts.isPack(file.name)) file.text().then((text) => parts.openPack(this.app, this.plugin.store, text));
+        if (parts.mayBePack(file.name)) file.arrayBuffer().then((data) => parts.openPack(this.app, this.plugin.store, data));
         else this.plugin.openStudio({ file });
       });
       this.draw();
@@ -42,8 +45,9 @@ module.exports = (obsidian, parts) => {
     draw() {
       const host = this.contentEl;
       host.empty();
-      host.createEl('button', { text: 'New token', cls: 'mod-cta atm-panel__new', attr: { type: 'button' } }).addEventListener('click', () => this.plugin.openStudio());
-      host.createEl('button', { text: 'Atlas tokens…', cls: 'atm-panel__new', attr: { type: 'button', title: 'Add a ring to a token Atlas already has, or replace its art.' } }).addEventListener('click', () => this.plugin.openAtlasTokens());
+      host.createEl('button', { text: 'Make a new token', cls: 'mod-cta atm-panel__new', attr: { type: 'button' } }).addEventListener('click', () => this.plugin.openStudio());
+      host.createEl('button', { text: 'Edit existing Atlas Tokens', cls: 'atm-panel__new', attr: { type: 'button', title: 'Add a ring to a token Atlas already has, or replace its art.' } }).addEventListener('click', () => this.plugin.openAtlasTokens());
+      host.createEl('button', { text: 'Make bulk tokens…', cls: 'atm-panel__new', attr: { type: 'button', title: 'Point ATM at a folder of character portraits and make a token of each, all with one template.' } }).addEventListener('click', () => this.plugin.makeBulkTokens(host));
       const tabs = host.createDiv({ cls: 'atm-panel__tabs', attr: { role: 'tablist' } });
       for (const [id, label] of TABS) {
         const tab = tabs.createEl('button', { text: label, cls: `atm-chip${id === this.tab ? ' is-on' : ''}`, attr: { type: 'button', role: 'tab', 'aria-selected': String(id === this.tab) } });
@@ -51,12 +55,11 @@ module.exports = (obsidian, parts) => {
       }
       const body = host.createDiv({ cls: 'atm-panel__body' });
       if (this.tab === 'tokens') parts.tokenList(this.app, this.plugin, body, this.view);
-      else {
-        parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
-        const share = host.createDiv({ cls: 'atm-panel__packs' });
-        share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
-        share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
-      }
+      else parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab, fold: true, view: this.libraries[this.tab] });
+      const share = host.createDiv({ cls: 'atm-panel__packs' });
+      if (this.tab !== 'tokens') share.createEl('button', { text: 'Bulk Import…', attr: { type: 'button', title: `Add every picture of a folder on your computer to your ${this.tab === 'backdrop' ? 'backdrops' : 'frames'} in one go.` } }).addEventListener('click', () => this.plugin.addFolder(share, this.tab));
+      share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
+      share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
     }
   };
 };

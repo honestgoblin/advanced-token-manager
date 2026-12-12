@@ -13,6 +13,13 @@ const WORDS = {
 };
 const PICTURES = 'image/png,image/webp,image/jpeg';
 
+/** What a frame's picture says of itself: how wide its opening is and whether it is grey and so takes a colour. */
+function frameFacts(bitmap) {
+  const side = Math.min(512, bitmap.width);
+  const pixels = pixelsOf(bitmap, side, Math.round(side * bitmap.height / bitmap.width));
+  return { opening: measure.measureOpening(pixels.data, pixels.width, pixels.height), tint: measure.isGreyscale(pixels.data) };
+}
+
 module.exports = (obsidian) => {
   const { Modal, Setting, Notice, Menu } = obsidian;
 
@@ -81,12 +88,7 @@ module.exports = (obsidian) => {
         const bitmap = await createImageBitmap(file);
         this.file = file;
         if (this.facts.name === '') this.facts.name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-        if (this.kind === 'frame') {
-          const side = Math.min(512, bitmap.width);
-          const pixels = pixelsOf(bitmap, side, Math.round(side * bitmap.height / bitmap.width));
-          this.facts.opening = measure.measureOpening(pixels.data, pixels.width, pixels.height);
-          this.facts.tint = measure.isGreyscale(pixels.data);
-        }
+        if (this.kind === 'frame') Object.assign(this.facts, frameFacts(bitmap));
         bitmap.close();
         this.show(URL.createObjectURL(file));
         this.drawFields();
@@ -113,17 +115,21 @@ module.exports = (obsidian) => {
   /**
    * Draws a library into `host`. `ask.kind` is 'frame' or 'backdrop'; `ask.picked()` answers the
    * chosen id (null for none) and `ask.pick(id | null)` chooses, both left out where nothing is picked.
-   * Answers a function that draws it again.
+   * With `ask.fold` the tags wait behind a "Filter by tag" row, as in the side panel and the studio,
+   * since a library soon has more tags than fit above it; without, they show as chips. `ask.view`, where
+   * given, is kept by the caller and holds the search, the tags switched on and whether the row is
+   * open, so that they outlast the library being drawn anew. Answers a function that draws it again.
    */
   function libraryGrid(app, store, host, ask) {
     const words = WORDS[ask.kind];
-    const filter = { text: '', tags: [], starred: false };
+    const filter = Object.assign(ask.view || {}, { text: '', tags: [], starred: false, ...(ask.view || {}) });
     host.addClass('atm-library');
     const bar = host.createDiv({ cls: 'atm-library__bar' });
     const search = bar.createEl('input', { attr: { type: 'search', placeholder: `Search ${words.one}s`, 'aria-label': `Search ${words.one}s` } });
-    const starred = bar.createEl('button', { text: '★ Favourites', cls: 'atm-chip', attr: { type: 'button', 'aria-pressed': 'false' } });
+    search.value = filter.text;
+    const starred = bar.createEl('button', { text: '★ Favourites', cls: `atm-chip${filter.starred ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(filter.starred) } });
     bar.createEl('button', { text: words.add, attr: { type: 'button' } }).addEventListener('click', () => new EntryDialog(app, store, ask.kind, null).open());
-    const chips = host.createDiv({ cls: 'atm-library__tags' });
+    const chips = host.createDiv({ cls: ask.fold ? 'atm-tokens__filter' : 'atm-library__tags' });
     const grid = host.createDiv({ cls: 'atm-library__grid' });
 
     function menuFor(entry, event) {
@@ -149,14 +155,42 @@ module.exports = (obsidian) => {
       star.addEventListener('click', () => store.change(ask.kind, entry.id, { star: !entry.star }).catch((error) => console.error('[ATM] Could not star', error)));
     }
 
+    /** The filter by tag as one row that says what it is and what is switched on, with the tags behind it. */
+    function drawFilter(entries, tags, toggle) {
+      if (tags.length === 0) return;
+      const open = filter.open === true;
+      const on = filter.tags.length;
+      const row = chips.createDiv({ cls: 'atm-tokens__filterbar' });
+      const head = row.createEl('button', { cls: `atm-tokens__filterhead${on > 0 ? ' is-on' : ''}`, attr: { type: 'button', 'aria-expanded': String(open), 'aria-label': `Filter by tag, ${on === 0 ? 'none switched on' : `${on} switched on`}` } });
+      head.createSpan({ text: `${open ? '▾' : '▸'} Filter by tag` });
+      head.createSpan({ text: on === 0 ? `${tags.length} tag${tags.length === 1 ? '' : 's'}` : `${on} on: ${filter.tags.join(', ')}`, cls: 'atm-tokens__filterstate' });
+      head.addEventListener('click', () => { filter.open = !open; draw(); });
+      if (on > 0) row.createEl('button', { text: 'Clear', cls: 'atm-tokens__filterclear', attr: { type: 'button', 'aria-label': 'Clear the filter by tag' } }).addEventListener('click', () => { filter.tags = []; draw(); });
+      if (!open) return;
+      chips.createEl('p', { text: `Click a tag to show only the ${words.one}s that carry it. Click a second tag to narrow it further. Click a tag again to switch it off.`, cls: 'atm-tokens__filterhint' });
+      const list = chips.createDiv({ cls: 'atm-library__tags' });
+      for (const tag of tags) {
+        const lit = filter.tags.includes(tag);
+        const count = entries.filter((entry) => entry.tags.includes(tag)).length;
+        const chip = list.createEl('button', { cls: `atm-chip${lit ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(lit), 'aria-label': `${tag}, ${count} ${words.one}${count === 1 ? '' : 's'}` } });
+        chip.createSpan({ text: tag });
+        chip.createSpan({ text: String(count), cls: 'atm-tokens__tagcount' });
+        chip.addEventListener('click', () => toggle(tag, lit));
+      }
+    }
+
     function draw() {
       const entries = store.list(ask.kind);
       filter.tags = filter.tags.filter((tag) => entries.some((entry) => entry.tags.includes(tag)));
       chips.empty();
-      for (const tag of library.allTags(entries)) {
-        const on = filter.tags.includes(tag);
-        const chip = chips.createEl('button', { text: tag, cls: `atm-chip${on ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(on) } });
-        chip.addEventListener('click', () => { filter.tags = on ? filter.tags.filter((other) => other !== tag) : [...filter.tags, tag]; draw(); });
+      const tags = library.allTags(entries);
+      const toggle = (tag, on) => { filter.tags = on ? filter.tags.filter((other) => other !== tag) : [...filter.tags, tag]; draw(); };
+      if (ask.fold) drawFilter(entries, tags, toggle);
+      else {
+        for (const tag of tags) {
+          const on = filter.tags.includes(tag);
+          chips.createEl('button', { text: tag, cls: `atm-chip${on ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(on) } }).addEventListener('click', () => toggle(tag, on));
+        }
       }
       grid.empty();
       if (ask.pick) {
@@ -181,3 +215,5 @@ module.exports = (obsidian) => {
 
   return { libraryGrid, EntryDialog };
 };
+
+module.exports.frameFacts = frameFacts;

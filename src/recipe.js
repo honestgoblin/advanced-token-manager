@@ -73,6 +73,8 @@ function readRecipe(value) {
   for (const key of ['tokenId', 'imagePath']) if (typeof value[key] === 'string' && value[key] !== '') recipe[key] = value[key];
   for (const key of ['createdAt', 'usedAt']) if (typeof value[key] === 'number') recipe[key] = value[key];
   if (value.adopted === true) recipe.adopted = true;
+  // A token that came in a pack names the pack and its maker
+  if (typeof value.pack === 'string' && value.pack !== '') Object.assign(recipe, { pack: value.pack, credit: typeof value.credit === 'string' ? value.credit : '' });
   return recipe;
 }
 

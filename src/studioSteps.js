@@ -183,6 +183,8 @@ function steps(obsidian, parts, studio) {
     host.createEl('h4', { text: 'Backdrop pictures' });
     parts.libraryGrid(studio.app, studio.store, host.createDiv(), {
       kind: 'backdrop',
+      fold: true,
+      view: studio.libraries.backdrop,
       picked: () => (studio.recipe.backdrop && studio.recipe.backdrop.kind === 'image' ? studio.recipe.backdrop.id : studio.recipe.backdrop ? undefined : null),
       pick: (id) => { studio.set({ backdrop: id ? { kind: 'image', id } : null }); studio.go(studio.step); },
     });
@@ -199,6 +201,8 @@ function steps(obsidian, parts, studio) {
     }
     parts.libraryGrid(studio.app, studio.store, host.createDiv(), {
       kind: 'frame',
+      fold: true,
+      view: studio.libraries.frame,
       picked: () => (studio.recipe.frame ? studio.recipe.frame.id : null),
       pick: (id) => { studio.set({ frame: id ? { id } : null }); studio.go(studio.step); },
     });

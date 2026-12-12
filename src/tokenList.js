@@ -116,7 +116,7 @@ module.exports = (obsidian) => {
 
     async onOpen() {
       this.modalEl.addClass('atm-atlas-tokens');
-      this.titleEl.setText('Atlas tokens');
+      this.titleEl.setText('Edit existing Atlas Tokens');
       this.contentEl.createEl('p', { text: 'Every token in your Atlas collections. A token made in ATM can be edited. Of any other, Atlas keeps only the finished picture, so there is nothing to edit: add a ring around that picture, or replace its art. The token keeps its name, its collection and its place on your maps.', cls: 'atm-studio__hint' });
       if (!this.only) {
         const search = this.contentEl.createEl('input', { attr: { type: 'search', placeholder: 'Search Atlas tokens', 'aria-label': 'Search Atlas tokens by name, tag or collection' } });
@@ -176,13 +176,13 @@ module.exports = (obsidian) => {
     const { store } = plugin;
     const recipes = Object.values(store.recipes);
     if (recipes.length === 0) {
-      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one, or open a token Atlas already has with "Atlas tokens…".', cls: 'atm-studio__hint' });
+      host.createEl('p', { text: 'Tokens you make in the studio are listed here, to edit them later. Drop a picture on this panel to start one, or open a token Atlas already has with "Edit existing Atlas Tokens".', cls: 'atm-studio__hint' });
       return;
     }
     const bar = host.createDiv({ cls: 'atm-library__bar' });
     const search = bar.createEl('input', { attr: { type: 'search', placeholder: 'Search tokens', 'aria-label': 'Search tokens by name, tag or folder' } });
     search.value = view.text;
-    const chips = host.createDiv({ cls: 'atm-library__tags' });
+    const filter = host.createDiv({ cls: 'atm-tokens__filter' });
     const body = host.createDiv({ cls: 'atm-tokens' });
 
     const open = (folder) => { view.folder = folder; draw(); };
@@ -215,18 +215,45 @@ module.exports = (obsidian) => {
       for (const recipe of list) row(box, recipe, where);
     }
 
+    /**
+     * A part of the list behind one row that reads as a folder does, with a number, to open and close.
+     * `key` names where `view` keeps whether it is open; until the user has clicked it, it is as `open`
+     * says. `fill(box)` draws what it holds. Answers nothing.
+     */
+    function section(key, title, count, one, open, fill) {
+      const shown = typeof view[key] === 'boolean' ? view[key] : open;
+      const box = body.createDiv({ cls: `atm-panel__tokens atm-tokens__fold atm-tokens__${key}` });
+      const head = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder atm-tokens__head', attr: { type: 'button', 'aria-expanded': String(shown), 'aria-label': `${title}, ${count} ${one}${count === 1 ? '' : 's'}` } });
+      head.createSpan({ text: `${shown ? '▾' : '▸'} ${title}` });
+      head.createSpan({ text: String(count), cls: 'atm-studio__state' });
+      head.addEventListener('click', () => { view[key] = !shown; draw(); });
+      if (shown) fill(box);
+    }
+
+    /**
+     * A list of tokens as a section. The tokens used last start open. The tokens filed nowhere start
+     * closed, so that many loose tokens do not push the rest out of sight.
+     */
+    function fold(key, title, list, where, open) {
+      if (list.length > 0) section(key, title, list.length, 'token', open, (box) => { for (const recipe of list) row(box, recipe, where); });
+    }
+
+    /**
+     * The folders as a section, with "+ New folder" inside it. At the top it starts closed; inside a
+     * folder it starts open, since the folders there are the way further in.
+     */
     function folders() {
       const list = model.childFolders(store.folders, recipes, view.folder);
-      body.createEl('h4', { text: 'Folders', cls: 'atm-tokens__title' });
-      const box = body.createDiv({ cls: 'atm-panel__tokens' });
-      for (const folder of list) {
-        const button = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-label': `Open folder ${folder.name}` } });
-        button.createSpan({ text: folder.name });
-        button.createSpan({ text: String(folder.count), cls: 'atm-studio__state' });
-        button.addEventListener('click', () => open(folder.path));
-      }
-      box.createEl('button', { text: '+ New folder', cls: 'atm-panel__token atm-tokens__add', attr: { type: 'button' } })
-        .addEventListener('click', () => new FolderDialog(app, view.folder, (path) => store.addFolder(path)).open());
+      section('folders', 'Folders', list.length, 'folder', view.folder !== '', (box) => {
+        for (const folder of list) {
+          const button = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-label': `Open folder ${folder.name}` } });
+          button.createSpan({ text: folder.name });
+          button.createSpan({ text: String(folder.count), cls: 'atm-studio__state' });
+          button.addEventListener('click', () => open(folder.path));
+        }
+        box.createEl('button', { text: '+ New folder', cls: 'atm-panel__token atm-tokens__add', attr: { type: 'button' } })
+          .addEventListener('click', () => new FolderDialog(app, view.folder, (path) => store.addFolder(path)).open());
+      });
     }
 
     function crumbs() {
@@ -240,13 +267,39 @@ module.exports = (obsidian) => {
       }
     }
 
-    function draw() {
-      chips.empty();
-      for (const tag of library.allTags(recipes)) {
-        const on = view.tags.includes(tag);
-        chips.createEl('button', { text: tag, cls: `atm-chip${on ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(on) } })
-          .addEventListener('click', () => { view.tags = on ? view.tags.filter((other) => other !== tag) : [...view.tags, tag]; draw(); });
+    /**
+     * The filter by tag, under the search: one row that says what it is and how many tags are switched
+     * on, with the tags themselves behind it. They stay out of sight until asked for, since a library
+     * of tokens soon has more tags than fit above its list.
+     */
+    function drawFilter() {
+      filter.empty();
+      const tags = model.filterTags(recipes);
+      const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+      view.tags = view.tags.filter((tag) => tags.some((one) => same(one.name, tag)));
+      if (tags.length === 0) return;
+      const open = view.tagsOpen === true;
+      const on = view.tags.length;
+      const bar = filter.createDiv({ cls: 'atm-tokens__filterbar' });
+      const head = bar.createEl('button', { cls: `atm-tokens__filterhead${on > 0 ? ' is-on' : ''}`, attr: { type: 'button', 'aria-expanded': String(open), 'aria-label': `Filter by tag, ${on === 0 ? 'none switched on' : `${on} switched on`}` } });
+      head.createSpan({ text: `${open ? '▾' : '▸'} Filter by tag` });
+      head.createSpan({ text: on === 0 ? `${tags.length} tag${tags.length === 1 ? '' : 's'}` : `${on} on: ${view.tags.join(', ')}`, cls: 'atm-tokens__filterstate' });
+      head.addEventListener('click', () => { view.tagsOpen = !open; draw(); });
+      if (on > 0) bar.createEl('button', { text: 'Clear', cls: 'atm-tokens__filterclear', attr: { type: 'button', 'aria-label': 'Clear the filter by tag' } }).addEventListener('click', () => { view.tags = []; draw(); });
+      if (!open) return;
+      filter.createEl('p', { text: 'Click a tag to show only the tokens that carry it, in every folder. Click a second tag to narrow it further. Click a tag again to switch it off.', cls: 'atm-tokens__filterhint' });
+      const chips = filter.createDiv({ cls: 'atm-library__tags' });
+      for (const tag of tags) {
+        const lit = view.tags.some((other) => same(other, tag.name));
+        const chip = chips.createEl('button', { cls: `atm-chip${lit ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(lit), 'aria-label': `${tag.name}, ${tag.count} token${tag.count === 1 ? '' : 's'}` } });
+        chip.createSpan({ text: tag.name });
+        chip.createSpan({ text: String(tag.count), cls: 'atm-tokens__tagcount' });
+        chip.addEventListener('click', () => { view.tags = lit ? view.tags.filter((other) => !same(other, tag.name)) : [...view.tags, tag.name]; draw(); });
       }
+    }
+
+    function draw() {
+      drawFilter();
       body.empty();
       const searching = view.text.trim() !== '' || view.tags.length > 0;
       const filed = (recipe) => [recipe.folder, recipe.collection].filter(Boolean).join(' · ');
@@ -255,10 +308,10 @@ module.exports = (obsidian) => {
         rows(view.folder === '' ? 'Found' : `Found in ${view.folder}`, model.tokensIn(recipes, view), filed, 'No token matches.');
         return;
       }
-      if (view.folder === '') rows('Recent', model.recent(recipes), filed);
+      if (view.folder === '') fold('recent', 'Recent', model.recent(recipes), filed, true);
       folders();
       const here = model.tokensIn(recipes, view);
-      if (view.folder === '') rows('Not in a folder', here, (recipe) => recipe.collection);
+      if (view.folder === '') fold('loose', 'Not in a folder', here, (recipe) => recipe.collection, false);
       else rows('Tokens', here, (recipe) => recipe.collection, 'No token is filed here yet. Use a token\'s "…" to file it.');
     }
 
