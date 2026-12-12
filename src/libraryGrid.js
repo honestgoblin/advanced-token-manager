@@ -115,8 +115,8 @@ module.exports = (obsidian) => {
   /**
    * Draws a library into `host`. `ask.kind` is 'frame' or 'backdrop'; `ask.picked()` answers the
    * chosen id (null for none) and `ask.pick(id | null)` chooses, both left out where nothing is picked.
-   * With `ask.fold` the tags wait behind a "Filter by tag" row, as in the side panel, where a library
-   * has more tags than fit above it; without, they show as chips, as in the studio. `ask.view`, where
+   * With `ask.fold` the tags wait behind a "Filter by tag" row, as in the side panel and the studio,
+   * since a library soon has more tags than fit above it; without, they show as chips. `ask.view`, where
    * given, is kept by the caller and holds the search, the tags switched on and whether the row is
    * open, so that they outlast the library being drawn anew. Answers a function that draws it again.
    */

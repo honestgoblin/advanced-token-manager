@@ -476,7 +476,16 @@ describe('the frame library', () => {
     expect(kept.tint).toBe(false);
     expect(kept.opening).toBeCloseTo(0.7, 1);
     await vi.waitFor(() => expect(studio().querySelector('button[aria-label="brass cogs"]')).not.toBeNull());
-    expect([...studio().querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['brass', 'steampunk']);
+    // The picker's tags wait behind "Filter by tag", and stay open through a choice, which draws the step anew
+    expect(studio().querySelector('.atm-library__tags')).toBeNull();
+    expect(studio().querySelector('.atm-tokens__filterhead')!.textContent).toBe('▸ Filter by tag2 tags');
+    studio().querySelector<HTMLElement>('.atm-tokens__filterhead')!.click();
+    expect([...studio().querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['brass1', 'steampunk1']);
+    byText(studio(), '.atm-library__tags .atm-chip', 'brass').click();
+    studio().querySelector<HTMLElement>('button[aria-label="brass cogs"]')!.click();
+    expect(studio().querySelector('.atm-tokens__filterhead')!.textContent).toBe('▾ Filter by tag1 on: brass');
+    expect([...studio().querySelectorAll('.atm-tile__name')].map((name) => name.textContent)).toEqual(['brass cogs']);
+    studio().querySelector<HTMLElement>('.atm-tokens__filterclear')!.click();
     studio().querySelector<HTMLElement>('button[aria-label="brass cogs: make a favourite"]')!.click();
     await vi.waitFor(async () => expect((await plugin.loadData()).frames.find((frame) => frame.name === 'brass cogs')!.star).toBe(true));
     await vi.waitFor(() => expect(studio().querySelector('.atm-library__grid .atm-tile:nth-child(2) .atm-tile__name')!.textContent).toBe('brass cogs'));

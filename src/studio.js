@@ -56,6 +56,8 @@ module.exports = (obsidian, parts) => {
       this.original = null;
       this.art = null;
       this.pictures = new Map();
+      /** What the frame and backdrop pickers show: their search, the tags switched on and whether the filter by tag is open. A choice draws the step anew, and they stay. */
+      this.libraries = { frame: {}, backdrop: {} };
       this.collections = [];
       this.atlasTags = new Map();
       this.step = 0;
