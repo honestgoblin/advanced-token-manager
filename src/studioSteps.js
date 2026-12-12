@@ -160,16 +160,21 @@ function steps(obsidian, parts, studio) {
   function background(host) {
     heading(host, 'Background', 'Optional. Take a plain background off the picture, and put a backdrop behind see-through art.');
     const removing = studio.recipe.removeBackground;
-    if (studio.facts.plain || removing) {
+    // A moving picture is recorded frame by frame as it is: nothing is taken off it
+    if (!studio.facts.moving || removing) {
       const strokes = removing ? removing.strokes || [] : [];
+      const count = `${strokes.length} brush stroke${strokes.length === 1 ? '' : 's'}`;
       const row = new Setting(host).setName('Remove the background')
-        .setDesc(removing
-          ? `The background is removed${strokes.length > 0 ? `, with ${strokes.length} brush stroke${strokes.length === 1 ? '' : 's'}` : ''}. Open it to change how much is taken or to paint what to keep and remove.`
-          : 'This picture has a plain background: white, one colour or an even gradient. ATM finds it, and a brush corrects what it gets wrong.')
+        .setDesc(removing && removing.byHand ? `The background is removed by brush, with ${count}. Open it to change what is kept and what is removed.`
+          : removing ? `The background is removed${strokes.length > 0 ? `, with ${count}` : ''}. Open it to change how much is taken or to paint what to keep and remove.`
+            : studio.facts.plain ? 'This picture has a plain background: white, one colour or an even gradient. ATM finds it, and a brush corrects what it gets wrong.'
+              : studio.facts.transparent ? 'This picture is see-through already, so ATM takes nothing off by itself. With the brush, paint away what should not show, such as a shadow, or paint what to keep and the rest comes off.'
+                : 'ATM finds no plain background in this picture: white, one colour or an even gradient. With the brush, paint the figure or draw round it to keep it, and the rest comes off.')
         .addButton((button) => button.setButtonText(removing ? 'Adjust' : 'Remove the background').setCta().onClick(() => studio.paintMask()));
       if (removing) row.addButton((button) => button.setButtonText('Put it back').onClick(() => { studio.set({ removeBackground: null }); studio.go(studio.step); }));
-    } else if (!studio.facts.transparent) {
-      host.createEl('p', { text: 'This picture has no see-through areas and no plain background to take off, so a backdrop would not show behind it.', cls: 'atm-studio__hint' });
+    }
+    if (!studio.facts.plain && !studio.facts.transparent && !removing) {
+      host.createEl('p', { text: 'This picture has no see-through areas yet, so a backdrop would not show behind it.', cls: 'atm-studio__hint' });
     }
     const backdrop = studio.recipe.backdrop;
     new Setting(host).setName('Colour backdrop').setDesc('One colour behind the art.')

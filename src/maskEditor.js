@@ -35,12 +35,16 @@ module.exports = (obsidian) => {
      * `ask.name` says whose picture; `ask.picture` is the source picture, anything a canvas draws;
      * `ask.tolerance` and `ask.enclosed` are the removal's settings, which can be changed here;
      * `ask.strokes` the strokes it has; `ask.save({ tolerance, enclosed, strokes })` keeps them all.
+     * With `ask.byHand` the picture has no plain background to find: nothing is taken by itself, and
+     * the window is the brush alone. There, what is painted "keep" stays and all else comes off, or
+     * single parts are painted away. `ask.mode` is the brush the window opens with.
      */
     constructor(app, ask) {
       super(app);
       this.ask = ask;
       this.strokes = brush.readStrokes(ask.strokes);
-      this.mode = 'keep';
+      this.byHand = ask.byHand === true;
+      this.mode = ask.mode === 'remove' ? 'remove' : 'keep';
       this.size = 0.06;
       this.tolerance = ask.tolerance;
       this.enclosed = ask.enclosed === true;
@@ -72,10 +76,11 @@ module.exports = (obsidian) => {
         side.createEl('p', { text: words, cls: 'atm-studio__hint' });
       };
 
-      part(1, 'Detect the background', 'Found by itself: the background is marked red, the subject blue.');
-      new Setting(side).setName('How much to take').setDesc('Higher takes more of the pale edge. It never takes what is painted green.').addSlider((slider) => slider.setLimits(4, 80, 1).setValue(this.tolerance).setDynamicTooltip().onChange((tolerance) => { this.tolerance = tolerance; this.make(); }));
+      if (this.byHand) part(1, 'Nothing found by itself', 'This picture has no plain background for ATM to find: it is see-through already, or its background is not one colour. The brush says what comes off.');
+      else part(1, 'Detect the background', 'Found by itself: the background is marked red, the subject blue.');
+      if (!this.byHand) new Setting(side).setName('How much to take').setDesc('Higher takes more of the pale edge. It never takes what is painted green.').addSlider((slider) => slider.setLimits(4, 80, 1).setValue(this.tolerance).setDynamicTooltip().onChange((tolerance) => { this.tolerance = tolerance; this.make(); }));
 
-      part(2, 'Adjust with the brush', 'Red removes. Green keeps and locks: nothing takes what is green, and removal does not pass it.');
+      part(2, this.byHand ? 'Paint what to keep or remove' : 'Adjust with the brush', this.byHand ? 'Green keeps: paint the figure, or draw round it, and everything that is not green comes off, whatever the background. Red removes that part alone: a shadow, a stray edge.' : 'Red removes. Green keeps and locks: nothing takes what is green, and removal does not pass it.');
       const tools = side.createDiv({ cls: 'atm-mask__tools' });
       this.modes = {};
       for (const [mode, label] of [['keep', 'Keep'], ['remove', 'Remove']]) {
@@ -90,8 +95,8 @@ module.exports = (obsidian) => {
       new Setting(side).setName('Fill closed shapes').setDesc('A green outline that closes, or that starts and ends on one edge of the picture, is filled green.').addToggle((toggle) => toggle.setValue(this.fill).onChange((fill) => { this.fill = fill; this.make(); }));
       this.state = side.createEl('p', { cls: 'atm-studio__hint atm-mask__state' });
 
-      part(3, 'Fine-tune', 'Background the figure closes in, between an arm and the body, stays unless it is taken here or painted red.');
-      new Setting(side).setName('Remove closed-in patches').setDesc('May take pale parts of the figure with it; paint those green.').addToggle((toggle) => toggle.setValue(this.enclosed).onChange((enclosed) => { this.enclosed = enclosed; this.make(); }));
+      if (!this.byHand) part(3, 'Fine-tune', 'Background the figure closes in, between an arm and the body, stays unless it is taken here or painted red.');
+      if (!this.byHand) new Setting(side).setName('Remove closed-in patches').setDesc('May take pale parts of the figure with it; paint those green.').addToggle((toggle) => toggle.setValue(this.enclosed).onChange((enclosed) => { this.enclosed = enclosed; this.make(); }));
 
       side.createDiv({ text: 'View', cls: 'atm-mask__part' });
       const zoom = side.createDiv({ cls: 'atm-mask__zoom', attr: { role: 'group', 'aria-label': 'Zoom' } });
@@ -133,7 +138,7 @@ module.exports = (obsidian) => {
 
       new Setting(this.contentEl)
         .addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
-        .addButton((button) => button.setButtonText('Apply').setCta().onClick(() => { this.ask.save({ tolerance: this.tolerance, enclosed: this.enclosed, fill: this.fill, strokes: this.strokes }); this.close(); }));
+        .addButton((button) => button.setButtonText('Apply').setCta().onClick(() => { this.ask.save({ tolerance: this.tolerance, enclosed: this.enclosed, fill: this.fill, byHand: this.byHand, strokes: this.strokes }); this.close(); }));
       this.fit();
       this.markGround();
       this.mark();
@@ -227,7 +232,7 @@ module.exports = (obsidian) => {
     /** Takes the background off again with the settings and strokes as they are, marks what that kept and took, and draws. */
     make() {
       const mask = brush.maskOf(this.strokes, this.width, this.height, this.fill);
-      const cleared = removal.removeBackground(this.pixels.data, this.width, this.height, this.tolerance, this.enclosed, mask);
+      const cleared = removal.removeBackground(this.pixels.data, this.width, this.height, this.tolerance, this.enclosed, mask, this.byHand);
       this.result = new ImageData(cleared, this.width, this.height);
       // Every pixel of the picture is marked: by the brush where it was painted or filled, else as subject or background by how much of it stayed
       const marks = this.marks.context.createImageData(this.width, this.height);
@@ -235,6 +240,8 @@ module.exports = (obsidian) => {
       for (let at = 0; at < from.length; at += 4) {
         if (from[at + 3] === 0) continue;
         const painted = mask ? mask[at / 4] : 0;
+        // By hand there is no subject found to mark: what was painted shows, and what comes off with it
+        if (this.byHand && painted === 0 && cleared[at + 3] > 0) continue;
         const found = painted === brush.KEEP ? MARK.keep : painted === brush.REMOVE ? MARK.remove : cleared[at + 3] * 2 >= from[at + 3] ? MARK.subject : MARK.background;
         marks.data[at] = found[0];
         marks.data[at + 1] = found[1];

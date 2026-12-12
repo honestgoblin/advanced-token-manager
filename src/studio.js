@@ -168,8 +168,8 @@ module.exports = (obsidian, parts) => {
     makeArt() {
       const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
       if (this.recipe.removeBackground) {
-        const { tolerance, enclosed, strokes, fill } = this.recipe.removeBackground;
-        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, tolerance, enclosed, brush.maskOf(strokes, this.pixels.width, this.pixels.height, fill));
+        const { tolerance, enclosed, strokes, fill, byHand } = this.recipe.removeBackground;
+        const cleared = removal.removeBackground(this.pixels.data, this.pixels.width, this.pixels.height, tolerance, enclosed, brush.maskOf(strokes, this.pixels.width, this.pixels.height, fill), byHand);
         context.putImageData(new ImageData(cleared, this.pixels.width, this.pixels.height), 0, 0);
       } else {
         context.putImageData(this.pixels, 0, 0);
@@ -333,9 +333,15 @@ module.exports = (obsidian, parts) => {
       }).open();
     }
 
-    /** Opens background removal over the studio: what it finds by itself, and the brush to correct that. Nothing changes until the user applies it. */
+    /**
+     * Opens background removal over the studio: what it finds by itself, and the brush to correct that.
+     * A picture with no plain background to find, a see-through one or one with a busy background, gets
+     * the brush alone: what is painted "keep" stays and the rest comes off, or single parts are painted
+     * away. Nothing changes until the user applies it.
+     */
     paintMask() {
       const removing = this.recipe.removeBackground;
+      const byHand = removing ? removing.byHand === true : !this.facts.plain;
       const { canvas, context } = compose.canvasOf(this.pixels.width, this.pixels.height);
       context.putImageData(this.pixels, 0, 0);
       new parts.MaskEditor(this.app, {
@@ -345,8 +351,12 @@ module.exports = (obsidian, parts) => {
         tolerance: removing ? removing.tolerance : DEFAULT_TOLERANCE,
         enclosed: removing ? removing.enclosed : false,
         fill: removing ? removing.fill : true,
+        byHand,
+        // A see-through picture mostly has a part to lose, a shadow; a busy background is lost by saying what to keep
+        mode: byHand && this.facts.transparent ? 'remove' : 'keep',
         strokes: removing ? removing.strokes || [] : [],
-        save: (kept) => { this.set({ removeBackground: kept }); this.go(this.step); },
+        // By hand, nothing goes until something is painted
+        save: (kept) => { this.set({ removeBackground: kept.byHand && kept.strokes.length === 0 ? null : kept }); this.go(this.step); },
       }).open();
     }
 

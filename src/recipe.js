@@ -62,7 +62,7 @@ function readRecipe(value) {
     collection: typeof value.collection === 'string' ? value.collection : '',
     folder: folderOf(value.folder),
     source: value.source,
-    removeBackground: value.removeBackground && typeof value.removeBackground === 'object' ? { tolerance: clamp(value.removeBackground.tolerance, 4, 80, DEFAULT_TOLERANCE), enclosed: value.removeBackground.enclosed === true, fill: value.removeBackground.fill === true, strokes: readStrokes(value.removeBackground.strokes) } : null,
+    removeBackground: value.removeBackground && typeof value.removeBackground === 'object' ? { tolerance: clamp(value.removeBackground.tolerance, 4, 80, DEFAULT_TOLERANCE), enclosed: value.removeBackground.enclosed === true, fill: value.removeBackground.fill === true, byHand: value.removeBackground.byHand === true, strokes: readStrokes(value.removeBackground.strokes) } : null,
     art: placementOf(value.art),
     backdrop: backdropOf(value.backdrop),
     frame: frameOf(value.frame),
