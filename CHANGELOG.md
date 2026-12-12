@@ -4,6 +4,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+## 0.1.4 - 2026-12-11
+
 ### Added
 
 - The studio's Finish step offers the tags the chosen collection has for tokens in Atlas' asset manager. Switch them on and off, and the token is listed under them in Atlas.
