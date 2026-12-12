@@ -41,8 +41,8 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
 
   /** Asks for a folder of frames or backdrops on the computer; what is added can go on into a pack. */
   plugin.addFolder = (host, kind) => parts.chooseFolder(plugin.app, plugin.store, host, { kind, exportPack: (keys) => new parts.PackExport(plugin.app, plugin.store, keys).open() });
-  /** Asks for a folder of pictures on the computer that become tokens, all with one template. */
-  plugin.addTokenFolder = (host) => tokenIntake.chooseTokenFolder(plugin.app, plugin.store, host);
+  /** Bulk token creation: asks for a folder of portraits on the computer that become tokens, all with one template. */
+  plugin.makeBulkTokens = (host) => tokenIntake.chooseTokenFolder(plugin.app, plugin.store, host);
   plugin.openConvert = () => new parts.ConvertArt(plugin.app, plugin.store).open();
   plugin.openAtlasTokens = (only) => new parts.AtlasTokens(plugin.app, plugin, only).open();
   /** Opens the Atlas token a file belongs to, its record or its art; says so when the file is no token's. */
@@ -67,7 +67,7 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   plugin.addCommand({ id: 'convert-webp', name: 'Convert a collection\'s token art to WebP', callback: () => plugin.openConvert() });
   plugin.addCommand({ id: 'rings-off', name: 'Take Atlas\' ring off placed tokens', callback: () => ringsOff() });
   plugin.addCommand({ id: 'open-panel', name: 'Open the token panel', callback: () => plugin.openPanel() });
-  plugin.addCommand({ id: 'add-token-folder', name: 'Add a folder of tokens', callback: () => plugin.addTokenFolder(activeDocument.body) });
+  plugin.addCommand({ id: 'bulk-tokens', name: 'Make bulk tokens from a folder of portraits', callback: () => plugin.makeBulkTokens(activeDocument.body) });
   plugin.addCommand({ id: 'add-folder', name: 'Add a folder of frames or backdrops', callback: () => plugin.addFolder(activeDocument.body, 'frame') });
   plugin.addCommand({ id: 'export-pack', name: 'Export a pack of tokens, frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
   plugin.addCommand({ id: 'import-pack', name: 'Import a pack of tokens, frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });

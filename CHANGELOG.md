@@ -7,7 +7,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 ### Added
 
 - Add a folder of frames or backdrops in one go. "Add a folder…" on the side panel's Frames and Backdrops tabs (or **Add a folder of frames or backdrops** in the command palette) asks for a folder on your computer and lists its pictures: each with its picture, its file name, a name taken from the file name that you can type over, and tags. Set tags for all of them at once, use the names of the folders inside as tags, untick what you do not want, and send a single picture to the other library. "Add to library" puts them all into your libraries; a frame's opening and whether it takes a colour are measured as for a frame added alone. "Add to library and export as a pack…" does the same and then opens the pack export with those pictures chosen.
-- Add a folder of tokens in one go. "Add a folder…" on the side panel's Tokens tab (or **Add a folder of tokens** in the command palette) asks for a folder of pictures on your computer and one template for all of them, with the collection, folder, size and tags they share. The list shows each picture as the token it becomes, with a name taken from its file name and tags of its own. "Edit" opens a row in the studio to move its art, take off its background, change its frame or give it a cutout; "Done" there brings it back to the list. "Save" saves one row; "Save all and close" saves every ticked one. Each is a token like any made in the studio: open it from the token panel later to change it.
+- Make bulk tokens. "Make bulk tokens…" at the top of the side panel (or **Make bulk tokens from a folder of portraits** in the command palette) asks for a folder of character portraits on your computer and one template for all of them, with the collection, folder, size and tags they share. The list shows each picture as the token it becomes, with a name taken from its file name and tags of its own. "Edit" opens a row in the studio to move its art, take off its background, change its frame or give it a cutout; "Done" there brings it back to the list. "Save" saves one row; "Save all and close" saves every ticked one. Each is a token like any made in the studio: open it from the token panel later to change it.
 - Tokens in packs. "Export a pack…" now also lists the tokens you made in the studio, and is on the side panel's Tokens tab too. A token goes into the pack with the picture it was made from, its studio settings and the frame and backdrop it uses, which are added to the pack for you. Whoever adds the pack gets the token named, tagged, sized, framed and in its folder, in the Atlas collection they choose, and can open it in the studio to change it.
 - Choose what goes into a pack by tag: the export window shows your tags as chips. Switch one on and "Choose all shown" takes everything that carries it.
 
@@ -24,8 +24,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 - Templates do not travel in a pack. A token from a pack keeps its look, but names no template.
 - ATM still makes no network request. To share a pack by link, upload the zip wherever you like and link to it; whoever follows the link downloads the zip and adds it with "Import a pack…".
 - A pack takes at most 500 frames and backdrops and 500 tokens, and "Add a folder…" takes 500 pictures in one go.
-- A folder of tokens takes still pictures only (PNG, JPG, WebP). Moving pictures (GIF, WebM, MP4) are counted and left out: make those one at a time with "New token".
-- A folder of tokens takes off no backgrounds by itself. Open a row with "Edit", or the token later, for that.
+- Bulk token creation takes still pictures only (PNG, JPG, WebP). Moving pictures (GIF, WebM, MP4) are counted and left out: make those one at a time with "New token".
+- Bulk token creation takes off no backgrounds by itself. Open a row with "Edit", or the token later, for that.
 
 ## 0.1.5 - 2026-12-11
 

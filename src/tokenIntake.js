@@ -1,5 +1,5 @@
 /*
- * A folder of pictures made into tokens in one go: the user chooses a folder on the computer and a
+ * Bulk token creation: a folder of character portraits made into tokens in one go. The user chooses a folder on the computer and a
  * template, and sees each picture as the token it becomes, with a name and tags to it. A row can be
  * opened in the studio to move its art or give it a cutout, and saved alone; "Save all and close"
  * saves the rest. Every token is made as the studio makes one (`studio.js` `load` and `keep`), so
@@ -56,11 +56,11 @@ module.exports = (obsidian, Studio) => {
     async onOpen() {
       this.modalEl.addClass('atm-pack');
       this.modalEl.addClass('atm-intake');
-      this.titleEl.setText('Add a folder of tokens');
+      this.titleEl.setText('Make bulk tokens');
       const host = this.contentEl;
       host.empty();
       if (this.rows.length === 0) {
-        host.createEl('p', { text: this.moving > 0 ? 'That folder holds only moving pictures (GIF, WebM, MP4). Make those one at a time with "New token".' : 'That folder holds no PNG, WebP or JPG picture.' });
+        host.createEl('p', { text: this.moving > 0 ? 'That folder holds only moving pictures (GIF, WebM, MP4). Make those one at a time with "New token".' : 'That folder holds no portrait ATM reads: no PNG, WebP or JPG picture.' });
         return;
       }
       this.collections = await this.store.collections();
@@ -69,7 +69,7 @@ module.exports = (obsidian, Studio) => {
       if (this.collections.length === 0) this.collections = ['Default'];
       this.collection = this.collections.includes(this.store.lastCollection) ? this.store.lastCollection : this.collections[0];
 
-      host.createEl('p', { text: 'Every ticked picture becomes a token with the look chosen here, under the name and tags it has in the list. "Edit" opens one in the studio to move its art, take off its background or give it a cutout before it is saved. Nothing has to be right now: every token can be opened from the token panel later and changed.', cls: 'atm-pack__lead' });
+      host.createEl('p', { text: 'Every ticked portrait of the folder becomes a token with the look chosen here, under the name and tags it has in the list. "Edit" opens one in the studio to move its art, take off its background or give it a cutout before it is saved. Nothing has to be right now: every token can be opened from the token panel later and changed.', cls: 'atm-pack__lead' });
       const left = [this.more > 0 ? `The folder holds ${counted(this.more, 'more picture')} than ATM takes in one go (${intake.MOST}): save these, then choose the folder again for the rest.` : '', this.moving > 0 ? `${counted(this.moving, 'moving picture')} (GIF, WebM, MP4) ${this.moving === 1 ? 'is' : 'are'} left out: make ${this.moving === 1 ? 'it' : 'those'} one at a time with "New token".` : ''].filter((note) => note !== '');
       if (left.length > 0) host.createEl('p', { text: left.join(' '), cls: 'atm-pack__lead' });
 

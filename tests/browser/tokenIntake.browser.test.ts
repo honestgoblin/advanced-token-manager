@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRecordFile } from './atlasRecord';
 import { loadAtm, standInObsidian, standInPlugin, Vault } from './standIn';
 
-// Advanced Token Manager's folder of tokens, used as a user uses it: a folder of pictures is chosen,
+// Advanced Token Manager's bulk token creation, used as a user uses it: a folder of portraits is chosen,
 // one template is laid over all of them, and each is named, tagged, edited or saved from one list.
 
 interface Recipe { name: string; tags: string[]; size: number; tokenId: string; imagePath: string; source: string; collection: string; folder: string; template: string; frame: { id: string; color?: string } | null; backdrop: { kind: string; color?: string } | null }
 interface Entry { id: string; name: string }
 interface Store { recipes: Record<string, Recipe>; list: (kind: string) => Entry[]; addAll: (items: object[]) => Promise<Entry[]>; addTemplate: (name: string, look: object) => Promise<{ id: string }> }
-interface Plugin { app: unknown; store: Store; addTokenFolder: (host: HTMLElement) => void }
+interface Plugin { app: unknown; store: Store; makeBulkTokens: (host: HTMLElement) => void }
 
 async function png(draw: (c: CanvasRenderingContext2D) => void, side = 240): Promise<Blob> {
   const canvas = document.createElement('canvas');
@@ -51,7 +51,7 @@ const count = (): string => intake().querySelector('.atm-pack__count')!.textCont
 
 /** Chooses a folder of two figures, a file that is no picture and a moving one, and waits for the tokens to be drawn. */
 async function chosen(plugin: Plugin): Promise<void> {
-  plugin.addTokenFolder(document.body);
+  plugin.makeBulkTokens(document.body);
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
   expect(input.hasAttribute('webkitdirectory')).toBe(true);
   const transfer = new DataTransfer();
@@ -77,13 +77,14 @@ async function pictureAt(vault: Vault, path: string): Promise<{ side: [number, n
 
 afterEach(() => { document.body.replaceChildren(); });
 
-describe('a folder of tokens', () => {
+describe('making bulk tokens', () => {
   it('lists the stills with a name from each file, and says what it leaves out', async () => {
     const { plugin } = await setUp();
     await chosen(plugin);
     expect([...intake().querySelectorAll('.atm-intake__file')].map((file) => file.textContent)).toEqual(['broken.png', 'goblin_scout.png', 'orc-chief.png']);
     expect(field('goblin_scout.png', 'Name').value).toBe('Goblin scout');
     expect(intake().textContent).toContain('1 moving picture (GIF, WebM, MP4) is left out');
+    expect(intake().querySelector('.modal-title')!.textContent).toBe('Make bulk tokens');
     expect(count()).toBe('2 tokens to save.');
     expect(button('broken.png', 'Save').disabled).toBe(true);
     expect(control<HTMLSelectElement>(intake(), 'Add to collection', 'select').value).toBe('Default');

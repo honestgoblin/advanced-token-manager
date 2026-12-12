@@ -45,6 +45,7 @@ module.exports = (obsidian, parts) => {
       host.empty();
       host.createEl('button', { text: 'New token', cls: 'mod-cta atm-panel__new', attr: { type: 'button' } }).addEventListener('click', () => this.plugin.openStudio());
       host.createEl('button', { text: 'Atlas tokens…', cls: 'atm-panel__new', attr: { type: 'button', title: 'Add a ring to a token Atlas already has, or replace its art.' } }).addEventListener('click', () => this.plugin.openAtlasTokens());
+      host.createEl('button', { text: 'Make bulk tokens…', cls: 'atm-panel__new', attr: { type: 'button', title: 'Point ATM at a folder of character portraits and make a token of each, all with one template.' } }).addEventListener('click', () => this.plugin.makeBulkTokens(host));
       const tabs = host.createDiv({ cls: 'atm-panel__tabs', attr: { role: 'tablist' } });
       for (const [id, label] of TABS) {
         const tab = tabs.createEl('button', { text: label, cls: `atm-chip${id === this.tab ? ' is-on' : ''}`, attr: { type: 'button', role: 'tab', 'aria-selected': String(id === this.tab) } });
@@ -54,8 +55,7 @@ module.exports = (obsidian, parts) => {
       if (this.tab === 'tokens') parts.tokenList(this.app, this.plugin, body, this.view);
       else parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
       const share = host.createDiv({ cls: 'atm-panel__packs' });
-      const folder = share.createEl('button', { text: 'Add a folder…', attr: { type: 'button', title: this.tab === 'tokens' ? 'Make tokens of every picture of a folder on your computer, all with one template.' : 'Add every picture of a folder on your computer in one go.' } });
-      folder.addEventListener('click', () => (this.tab === 'tokens' ? this.plugin.addTokenFolder(share) : this.plugin.addFolder(share, this.tab)));
+      if (this.tab !== 'tokens') share.createEl('button', { text: 'Add a folder…', attr: { type: 'button', title: 'Add every picture of a folder on your computer in one go.' } }).addEventListener('click', () => this.plugin.addFolder(share, this.tab));
       share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
       share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
     }
