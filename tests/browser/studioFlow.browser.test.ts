@@ -518,8 +518,16 @@ describe('the panel\'s list of tokens', () => {
     expect(impRecipe.imagePath).toMatch(/^atlas-vtt\/collections\/Default\/tokens\/Monsters\/Fiends\/imp_\d+_[a-z0-9]+\.webp$/);
     expect(vault.files.has(impRecipe.imagePath)).toBe(true);
     expect(Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'guard')!.imagePath).toMatch(/^atlas-vtt\/assets\//);
-    expect(titles(host)).toEqual(['Recent', 'Folders', 'Not in a folder']);
+    expect(titles(host)).toEqual(['Recent', 'Folders']);
+    // The tokens filed nowhere wait behind one row with their number, closed until it is clicked
+    const loose = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__loose > button')!;
+    expect([loose().textContent, loose().getAttribute('aria-expanded')]).toEqual(['▸ Not in a folder1', 'false']);
+    expect(shown(host)).toEqual(['guard', 'imp']);
+    loose().click();
+    expect([loose().textContent, loose().getAttribute('aria-expanded')]).toEqual(['▾ Not in a folder1', 'true']);
     expect(shown(host)).toEqual(['guard', 'imp', 'guard']);
+    loose().click();
+    expect(shown(host)).toEqual(['guard', 'imp']);
     expect(byText(host, '.atm-tokens__folder', 'Monsters').textContent).toBe('Monsters1');
 
     byText(host, '.atm-tokens__folder', 'Monsters').click();

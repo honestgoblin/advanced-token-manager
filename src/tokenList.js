@@ -215,6 +215,20 @@ module.exports = (obsidian) => {
       for (const recipe of list) row(box, recipe, where);
     }
 
+    /**
+     * The tokens filed nowhere, behind one row that reads as a folder does, with their number: closed
+     * until the user opens it, so that many loose tokens do not push the folders out of sight.
+     */
+    function loose(list) {
+      if (list.length === 0) return;
+      const box = body.createDiv({ cls: 'atm-panel__tokens atm-tokens__loose' });
+      const head = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-expanded': String(view.loose === true), 'aria-label': `Not in a folder, ${list.length} token${list.length === 1 ? '' : 's'}` } });
+      head.createSpan({ text: `${view.loose === true ? '▾' : '▸'} Not in a folder` });
+      head.createSpan({ text: String(list.length), cls: 'atm-studio__state' });
+      head.addEventListener('click', () => { view.loose = view.loose !== true; draw(); });
+      if (view.loose === true) for (const recipe of list) row(box, recipe, (one) => one.collection);
+    }
+
     function folders() {
       const list = model.childFolders(store.folders, recipes, view.folder);
       body.createEl('h4', { text: 'Folders', cls: 'atm-tokens__title' });
@@ -258,7 +272,7 @@ module.exports = (obsidian) => {
       if (view.folder === '') rows('Recent', model.recent(recipes), filed);
       folders();
       const here = model.tokensIn(recipes, view);
-      if (view.folder === '') rows('Not in a folder', here, (recipe) => recipe.collection);
+      if (view.folder === '') loose(here);
       else rows('Tokens', here, (recipe) => recipe.collection, 'No token is filed here yet. Use a token\'s "…" to file it.');
     }
 

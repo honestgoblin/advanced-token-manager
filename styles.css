@@ -938,3 +938,7 @@
 .atm-intake__row.is-saved {
   border-color: var(--interactive-accent);
 }
+
+.atm-tokens__loose {
+  margin-top: var(--size-4-2);
+}
