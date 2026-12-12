@@ -50,6 +50,7 @@ module.exports = (obsidian, parts) => {
       this.art = null;
       this.pictures = new Map();
       this.collections = [];
+      this.atlasTags = new Map();
       this.step = 0;
       this.drawn = 0;
       this.frameShare = 1;
@@ -97,6 +98,8 @@ module.exports = (obsidian, parts) => {
 
       try {
         this.collections = await this.store.collections();
+        // Atlas' tags are a collection's own: each collection's are read once, when the studio opens
+        this.atlasTags = new Map(await Promise.all(this.collections.map(async (name) => [name, await this.store.tokenTags(name)])));
         if (this.recipe.collection === '') this.recipe.collection = this.collections.includes(this.store.lastCollection) ? this.store.lastCollection : this.collections[0] || 'Default';
         if (this.editing) {
           // The token may have been moved in Atlas since: its collection and folder are read from Atlas' files

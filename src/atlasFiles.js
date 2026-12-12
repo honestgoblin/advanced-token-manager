@@ -79,13 +79,71 @@ function collectionName(value) {
   return name === '' ? null : name;
 }
 
+/**
+ * A token's tags as Atlas stores them: with their capitals, since Atlas tells "Party Member" from
+ * "party member". Takes a list, or what the user typed with commas between. A tag that differs from
+ * an earlier one only in its capitals is the same tag and is left out.
+ */
 function tagsOf(value) {
   const tags = [];
-  for (const tag of Array.isArray(value) ? value : []) {
+  for (const tag of Array.isArray(value) ? value : String(value || '').split(',')) {
     const text = typeof tag === 'string' ? tag.trim() : '';
-    if (text !== '' && !tags.includes(text)) tags.push(text);
+    if (text !== '' && !tags.some((other) => sameTag(other, text))) tags.push(text);
   }
   return tags;
+}
+
+function sameTag(a, b) {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** The id Atlas gives a tag of this name; older tokens carry it in place of the name. */
+function tagId(name) {
+  return name.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+function collectionFile(collection) {
+  return `${collectionFolder(collection)}/collection.json`;
+}
+
+/**
+ * The names of the tags a collection registers for its tokens, read from its `collection.json`:
+ * the tags Atlas' asset manager lists beside the tokens. Tags written before Atlas grouped them
+ * name no group and count too. ATM reads this file and never writes it.
+ */
+function tokenTags(text) {
+  let registered = null;
+  try {
+    const parsed = JSON.parse(text);
+    registered = parsed && typeof parsed === 'object' ? parsed.tags : null;
+  } catch {
+    return [];
+  }
+  if (!registered || typeof registered !== 'object' || Array.isArray(registered)) return [];
+  const names = Object.values(registered)
+    .filter((tag) => tag && typeof tag === 'object' && typeof tag.name === 'string' && (tag.group === 'tokens' || tag.group === undefined))
+    .map((tag) => tag.name);
+  return tagsOf(names).sort((a, b) => a.localeCompare(b));
+}
+
+/** Whether `tag`, as a token carries it, is the registered tag of this name: by the name in any capitals, or by Atlas' id for it. */
+function isTag(tag, name) {
+  return sameTag(tag, name) || tag === tagId(name);
+}
+
+/**
+ * A token's tags spelled as its collection registers them, so that Atlas counts the token under
+ * them: "party member" and "party-member" become "Party Member". A tag the collection does not
+ * register stays as it is.
+ */
+function matchTags(tags, registered) {
+  return tagsOf(tagsOf(tags).map((tag) => registered.find((name) => isTag(tag, name)) || tag));
+}
+
+/** The tags with one switched: taken out when the token carries it, added when it does not. */
+function toggleTag(tags, name) {
+  const list = tagsOf(tags);
+  return list.some((tag) => isTag(tag, name)) ? list.filter((tag) => !isTag(tag, name)) : [...list, name];
 }
 
 /**
@@ -150,4 +208,4 @@ function isTokenRecord(record) {
     && typeof record.imagePath === 'string';
 }
 
-module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, tagsOf, tokenRecord, serialize, parse, editedRecord, isTokenRecord };
+module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, serialize, parse, editedRecord, isTokenRecord };

@@ -66,7 +66,7 @@ function tokensIn(recipes, filter) {
   return recipes
     .filter((recipe) => (searching ? isWithin(recipe.folder, folder) : recipe.folder === folder)
       && tags.every((tag) => recipe.tags.includes(tag))
-      && (text === '' || recipe.name.toLowerCase().includes(text) || recipe.folder.toLowerCase().includes(text) || recipe.tags.some((tag) => tag.includes(text))))
+      && (text === '' || recipe.name.toLowerCase().includes(text) || recipe.folder.toLowerCase().includes(text) || recipe.tags.some((tag) => tag.toLowerCase().includes(text))))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

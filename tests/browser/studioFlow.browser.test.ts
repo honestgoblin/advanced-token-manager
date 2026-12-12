@@ -438,8 +438,34 @@ describe('the panel\'s list of tokens', () => {
     expect(titles(host)).toEqual(['Found']);
     expect(shown(host)).toEqual(['imp']);
     type(host.querySelector<HTMLInputElement>('input[type=search]')!, '');
-    byText(host, '.atm-library__tags .atm-chip', 'fire').click();
+    byText(host, '.atm-library__tags .atm-chip', 'Fire').click();
     expect(shown(host)).toEqual(['imp']);
+  });
+
+  it('offers the tags the collection registers in Atlas, and writes a token\'s tags as Atlas spells them', async () => {
+    const { plugin, vault, notices } = await setUp();
+    const collectionFile = JSON.stringify({ format: 1, uid: 'c1', version: 1, tags: { 'tokens:party-member': { id: 'party-member', name: 'Party Member', group: 'tokens' }, 'tokens:boss': { id: 'boss', name: 'Boss', group: 'tokens' }, 'maps:cave': { id: 'cave', name: 'Cave', group: 'maps' } }, settings: { conditions: [] } });
+    vault.files.set('atlas-vtt/collections/Default/collection.json', collectionFile);
+    const chips = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.atm-studio__tags .atm-chip')];
+    const on = (): string[] => chips().filter((chip) => chip.getAttribute('aria-pressed') === 'true').map((chip) => chip.textContent!);
+    await make(plugin, notices, 'hero', () => {
+      expect(chips().map((chip) => chip.textContent)).toEqual(['Boss', 'Party Member']);
+      expect(on()).toEqual([]);
+      chips()[1]!.click();
+      expect(control<HTMLInputElement>('Tags', 'input').value).toBe('Party Member');
+      type(control<HTMLInputElement>('Tags', 'input'), 'party member, boss, Fire');
+      expect(on()).toEqual(['Boss', 'Party Member']);
+      expect(control<HTMLElement>('Tags', '.setting-item-description').textContent).toContain('"Fire"');
+      type(control<HTMLSelectElement>('Add to collection', 'select'), 'QA', 'change');
+      expect(chips()).toEqual([]);
+      type(control<HTMLSelectElement>('Add to collection', 'select'), 'Default', 'change');
+      expect(on()).toEqual(['Boss', 'Party Member']);
+    });
+
+    const [recordPath] = recordsOf(vault, 'Default');
+    expect(parseRecordFile(String(vault.files.get(recordPath!)), recordPath!)!.record!.tags).toEqual(['Party Member', 'Boss', 'Fire']);
+    expect(Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'hero')!.tags).toEqual(['Party Member', 'Boss', 'Fire']);
+    expect(vault.files.get('atlas-vtt/collections/Default/collection.json')).toBe(collectionFile);
   });
 
   it('moves a saved token to another collection by moving its record, and Atlas reads it there', async () => {
