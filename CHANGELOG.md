@@ -10,11 +10,13 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 - A brush in the cutout window. "Plot lines", the corners you pull, is still how a cutout starts and suits a simple area. "Brush" paints the area that shows over the frame, for a detailed one such as hair or a wing: Add paints, Erase takes paint away, with a brush size, Undo and Clear all. A painted cutout opens in Brush again when you change it.
 - Token templates. A template keeps a frame, its colour and a backdrop under a name, such as "Standard Monster" or "Moon Tribe". Save one from the Finish step under "Template options"; switch on "Use template" on the Picture step and choose it, and the token on the right takes that look. The frame, its colour and the backdrop can still be changed in their steps, and the Finish step then offers "Update Template" and "Save as New Template", along with Rename and Delete. A new token starts with the template the last one used.
 - A contributing guide, [CONTRIBUTING.md](CONTRIBUTING.md).
+- Two more frames come with ATM: Sunburst, a bevelled band with rays, and Eclipse, a band with a clean inner circle and smoke outside it.
 
 ### Changed
 
 - A token's tags keep their capitals, in the studio and in ATM's side panel. The side panel's search still ignores them.
 - The Tags row of the Finish step sits below the collection, since the tags on offer are that collection's.
+- The Wispy frame has a thicker, rounded band, and a slightly smaller opening for the art. Tokens made with it keep the look they have; one edited in the studio is redrawn with the new frame.
 
 ### Fixed
 
