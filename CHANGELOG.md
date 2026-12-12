@@ -7,6 +7,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 ### Added
 
 - The studio's Finish step offers the tags the chosen collection has for tokens in Atlas' asset manager. Switch them on and off, and the token is listed under them in Atlas.
+- A brush in the cutout window. "Plot lines", the corners you pull, is still how a cutout starts and suits a simple area. "Brush" paints the area that shows over the frame, for a detailed one such as hair or a wing: Add paints, Erase takes paint away, with a brush size, Undo and Clear all. A painted cutout opens in Brush again when you change it.
+- Token templates. A template keeps a frame, its colour and a backdrop under a name, such as "Standard Monster" or "Moon Tribe". Save one from the Finish step under "Template options"; switch on "Use template" on the Picture step and choose it, and the token on the right takes that look. The frame, its colour and the backdrop can still be changed in their steps, and the Finish step then offers "Update Template" and "Save as New Template", along with Rename and Delete. A new token starts with the template the last one used.
 - A contributing guide, [CONTRIBUTING.md](CONTRIBUTING.md).
 - Two more frames come with ATM: Sunburst, a bevelled band with rays, and Eclipse, a band with a clean inner circle and smoke outside it.
 
@@ -23,6 +25,9 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ### Known limits
 
+- Updating or deleting a template changes nothing on the tokens made from it before. To give one of them the new look, open it in the studio, choose the template on the Picture step and save.
+- A template names frames and backdrops of this vault's library, so templates do not travel in a pack. When a template's frame or backdrop has been removed from the library, ATM says so and draws the token without it.
+- Each way of drawing a cutout keeps its own work: a turn from Plot lines to Brush does not turn the corners into paint, and the way on screen is the one that is saved.
 - ATM cannot make a new tag in Atlas. A tag you type that the collection lacks stays on the token, and Atlas lists the token under it once you make a tag of that name in the asset manager. See entry 7 in [docs/atlas-requests.md](docs/atlas-requests.md).
 
 ## 0.1.3 - 2026-12-10

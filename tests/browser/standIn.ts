@@ -173,6 +173,7 @@ class Setting {
     const component: Record<string, unknown> = {
       setButtonText: (text: string) => { button.textContent = text; return component; },
       setCta: () => component,
+      setDisabled: (off: boolean) => { button.disabled = off; return component; },
       setIcon: () => component,
       setTooltip: (text: string) => { button.title = text; return component; },
       onClick: (click: () => void) => { button.addEventListener('click', click); return component; },

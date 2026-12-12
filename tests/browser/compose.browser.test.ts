@@ -9,7 +9,7 @@ installElementHelpers();
 
 interface Composed { canvas: HTMLCanvasElement; frameShare: number; side: number }
 interface Compose {
-  composeToken: (parts: { art: HTMLCanvasElement; placement: { zoom: number; x: number; y: number }; backdrop: { color: string } | null; frame: { picture: HTMLCanvasElement; opening: number; color?: string } | null; shape: number[][] | null; maxSide?: number }) => Composed;
+  composeToken: (parts: { art: HTMLCanvasElement; placement: { zoom: number; x: number; y: number }; backdrop: { color: string } | null; frame: { picture: HTMLCanvasElement; opening: number; color?: string } | null; shape: number[][] | { kind: string; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; maxSide?: number }) => Composed;
 }
 const compose = loadAtm<Compose>('compose.js');
 const recipes = loadAtm<{ frameWidth: (opening: number) => number; STAGE: number }>('recipe.js');
@@ -80,6 +80,24 @@ describe('a studio token drawn into one picture', () => {
     expect(at(made, 0, -0.9)).toEqual([0, 0, 255, 255]);
     expect(at(made, onFrame, 0.02)).toEqual([255, 255, 255, 255]);
     expect(at(made, -0.9, -0.9)[3]).toBe(0);
+  });
+
+  it('lets the art a brush painted show over the frame, and not where the brush erased again', () => {
+    const up = { mode: 'keep', size: 0.2, points: [0.5, 0.05, 0.5, 0.45] };
+    const painted = compose.composeToken({ art, placement, backdrop: null, frame: { picture: frame, opening: OPENING }, shape: { kind: 'brush', strokes: [up] } });
+    expect(painted.side).toBeCloseTo(recipes.STAGE, 1);
+    expect(painted.frameShare).toBeCloseTo(recipes.frameWidth(OPENING) / recipes.STAGE, 1);
+    expect(at(painted, 0, -onFrame)).toEqual([0, 0, 255, 255]);
+    expect(at(painted, 0, -0.8)).toEqual([0, 0, 255, 255]);
+    // Beside the stroke the frame lies over the art, and past the frame nothing shows
+    expect(at(painted, onFrame, 0.02)).toEqual([255, 255, 255, 255]);
+    expect(at(painted, -0.9, -0.9)[3]).toBe(0);
+    expect(at(painted, 0.4, -0.8)[3]).toBe(0);
+
+    const across = { mode: 'remove', size: 0.1, points: [0.2, 0.1, 0.8, 0.1] };
+    const erased = compose.composeToken({ art, placement, backdrop: null, frame: { picture: frame, opening: OPENING }, shape: { kind: 'brush', strokes: [up, across] } });
+    expect(at(erased, 0, -0.8)[3]).toBe(0);
+    expect(at(erased, 0, -onFrame)).toEqual([0, 0, 255, 255]);
   });
 
   it('writes no picture wider than asked for', () => {

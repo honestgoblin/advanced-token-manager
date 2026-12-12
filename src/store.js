@@ -1,6 +1,6 @@
 /*
  * What ATM keeps and where: the user's frames, backdrops and source pictures as files in the vault's
- * `ATM` folder, their names, tags and stars and every token's recipe in the plugin's data, and the
+ * `ATM` folder, their names, tags and stars, the templates and every token's recipe in the plugin's data, and the
  * finished tokens in Atlas' own folders (`atlasFiles.js`). Files in the vault go through Obsidian's
  * vault, not its adapter: Atlas takes a token in on the vault's `create` and `modify` events.
  */
@@ -8,6 +8,7 @@ const atlas = require('./atlasFiles.js');
 const library = require('./libraryModel.js');
 const { readRecipe } = require('./recipe.js');
 const tokens = require('./tokenModel.js');
+const looks = require('./templateModel.js');
 const rings = require('./mapRings.js');
 const convert = require('./convertArt.js');
 const { isAnimated } = require('./animated.js');
@@ -25,6 +26,9 @@ module.exports = (obsidian) => class Store {
     this.recipes = {};
     this.folders = [];
     this.lastCollection = '';
+    this.templates = [];
+    /** The template the token made last used, by its id; '' when it used none. */
+    this.lastTemplate = '';
     this.listeners = new Set();
     this.urls = new Map();
   }
@@ -43,18 +47,44 @@ module.exports = (obsidian) => class Store {
     }
     this.folders = tokens.readFolders(data.folders);
     this.lastCollection = typeof data.lastCollection === 'string' ? data.lastCollection : '';
+    this.templates = looks.readTemplates(data.templates);
+    this.lastTemplate = typeof data.lastTemplate === 'string' && this.template(data.lastTemplate) ? data.lastTemplate : '';
   }
 
   /** Other keys in the plugin's data (an earlier version's cutouts) stay as they are. */
   async save() {
     const data = (await this.plugin.loadData()) || {};
-    await this.plugin.saveData({ ...data, frames: this.frames, backdrops: this.backdrops, recipes: this.recipes, folders: this.folders, lastCollection: this.lastCollection });
+    await this.plugin.saveData({ ...data, frames: this.frames, backdrops: this.backdrops, recipes: this.recipes, folders: this.folders, lastCollection: this.lastCollection, templates: this.templates, lastTemplate: this.lastTemplate });
     for (const listener of this.listeners) listener();
   }
 
   onChange(listener) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  template(id) {
+    return (id && this.templates.find((template) => template.id === id)) || null;
+  }
+
+  /** Keeps a look under a new name. Answers the template. */
+  async addTemplate(name, look) {
+    const template = { id: `template-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: looks.nameOf(name), ...looks.lookOf(look) };
+    this.templates = [...this.templates, template];
+    await this.save();
+    return template;
+  }
+
+  /** Gives a template another look, another name, or both. Tokens made from it before stay as they are. */
+  async changeTemplate(id, changes) {
+    this.templates = looks.readTemplates(this.templates.map((template) => (template.id === id ? { ...template, ...changes } : template)));
+    await this.save();
+  }
+
+  async removeTemplate(id) {
+    this.templates = this.templates.filter((template) => template.id !== id);
+    if (this.lastTemplate === id) this.lastTemplate = '';
+    await this.save();
   }
 
   list(kind) {
@@ -306,6 +336,8 @@ module.exports = (obsidian) => class Store {
     this.recipes = { ...this.recipes, [id]: kept };
     this.folders = tokens.withFolder(this.folders, kept.folder);
     this.lastCollection = record.collection;
+    // A token made anew says which template the next one starts with; a change to an older token does not
+    if (!recipe.tokenId) this.lastTemplate = this.template(kept.template) ? kept.template : '';
     await this.save();
     return kept;
   }

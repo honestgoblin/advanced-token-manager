@@ -3,8 +3,10 @@
  * Each step is `{ id, label, state(), draw(host) }`; `studio` is the window they belong to.
  */
 const { isPlain, MIN_ZOOM, MAX_ZOOM } = require('./recipe.js');
+const { isBrush } = require('./cutoutShape.js');
 const atlas = require('./atlasFiles.js');
 const { folderOf } = require('./tokenModel.js');
+const looks = require('./templateModel.js');
 
 /** Atlas' token sizes, as the size multiplier a record stores. */
 const SIZES = [['0.75', 'Tiny'], ['0.875', 'Small'], ['1', 'Medium'], ['1.5', 'Large'], ['2', 'Huge'], ['2.5', 'Gargantuan']];
@@ -25,7 +27,34 @@ function noteFor(studio) {
 }
 
 function steps(obsidian, parts, studio) {
-  const { Setting, FuzzySuggestModal, Notice } = obsidian;
+  const { Setting, FuzzySuggestModal, Notice, Modal } = obsidian;
+
+  /** Asks for a template's name: `ask.title` and `ask.action` say what for, `ask.name` is the name it has, `ask.except` the template that may keep its name. */
+  class TemplateName extends Modal {
+    constructor(app, ask, done) {
+      super(app);
+      this.ask = ask;
+      this.done = done;
+      this.name = ask.name || '';
+    }
+
+    onOpen() {
+      this.modalEl.addClass('atm-template-modal');
+      this.titleEl.setText(this.ask.title);
+      new Setting(this.contentEl).setName('Template name').setDesc('What the tokens of this look have in common: Standard Monster, Moon Tribe.').addText((text) => text.setValue(this.name).onChange((value) => { this.name = value; }));
+      new Setting(this.contentEl)
+        .addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
+        .addButton((button) => button.setButtonText(this.ask.action).setCta().onClick(() => {
+          const name = looks.nameOf(this.name);
+          if (name === '') { new Notice('ATM: give the template a name.'); return; }
+          if (looks.nameTaken(studio.store.templates, name, this.ask.except)) { new Notice(`ATM: there is a template "${name}" already.`); return; }
+          this.close();
+          this.done(name);
+        }));
+    }
+
+    onClose() { this.contentEl.empty(); }
+  }
 
   class VaultPicture extends FuzzySuggestModal {
     getItems() { return this.app.vault.getFiles().filter((file) => PICTURE_FILE.test(file.path) && !file.path.startsWith('ATM/sources/')); }
@@ -69,10 +98,63 @@ function steps(obsidian, parts, studio) {
       if (file) take(() => studio.takeFile(file));
     });
     new Setting(host).setName('From the vault').setDesc('A picture that is already in this vault.').addButton((button) => button.setButtonText('Choose from vault').onClick(() => new VaultPicture(studio.app).open()));
+    template(host);
     if (!studio.art) return;
     new Setting(host).setName('Zoom').setDesc(studio.whole ? 'Used once the token has a frame or a backdrop.' : 'How large the art is inside the frame.')
       .addSlider((slider) => slider.setLimits(MIN_ZOOM, MAX_ZOOM, 0.01).setValue(studio.recipe.art.zoom).setDisabled(studio.whole).onChange((zoom) => studio.set({ art: { ...studio.recipe.art, zoom } })))
       .addExtraButton((button) => button.setIcon('reset').setTooltip('Centre the art again').onClick(() => { studio.set({ art: { zoom: 1, x: 0, y: 0 } }); studio.go(studio.step); }));
+  }
+
+  /** The template the token takes its frame, frame colour and backdrop from, chosen beside the picture. */
+  function template(host) {
+    const templates = looks.byName(studio.store.templates);
+    const using = studio.store.template(studio.recipe.template);
+    new Setting(host).setName('Use template')
+      .setDesc(templates.length === 0 ? 'No templates yet. Choose a frame, its colour and a backdrop for a token, then save them as a template on the Finish step.' : 'A template sets the frame, the frame\'s colour and the backdrop at once. They can still be changed in their steps.')
+      .addToggle((toggle) => toggle.setValue(Boolean(using)).setDisabled(templates.length === 0).onChange((on) => {
+        studio.useTemplate(on ? (studio.store.template(studio.store.lastTemplate) || templates[0]).id : '');
+        studio.go(studio.step);
+      }));
+    if (!using) return;
+    new Setting(host).setName('Template').setDesc(studio.art ? 'The token on the right shows it.' : 'The token shows it once you have chosen a picture.').addDropdown((dropdown) => {
+      for (const entry of templates) dropdown.addOption(entry.id, entry.name);
+      dropdown.setValue(using.id).onChange((id) => { studio.useTemplate(id); studio.go(studio.step); });
+    });
+  }
+
+  /**
+   * The Finish step's template options: the token's look written back into its template, kept as a
+   * new one, and the template renamed or deleted. A change to a template is for the tokens made
+   * after it; the ones made before keep their look.
+   */
+  function templateOptions(host) {
+    const { store } = studio;
+    const using = store.template(studio.recipe.template);
+    const look = looks.lookOf(studio.recipe);
+    const changed = Boolean(using) && !looks.sameLook(using, look);
+    const fail = (error) => { console.error('[ATM] Could not keep the template', error); new Notice('ATM: the template could not be saved, see the console.'); };
+    host.createEl('h4', { text: 'Template options' });
+    const words = !using ? 'A template keeps this token\'s frame, frame colour and backdrop for the tokens you make next.'
+      : changed ? `This token started from "${using.name}", and its frame, frame colour or backdrop differ from it now.` : `This token uses "${using.name}".`;
+    host.createEl('p', { text: words, cls: 'atm-studio__hint atm-studio__template' });
+    const row = new Setting(host).setName('Template').setDesc(looks.isBare(look) ? 'This token has no frame and no backdrop: there is nothing for a template to keep.' : 'Tokens made before keep their look.');
+    row.addButton((button) => button.setButtonText('Update Template').setDisabled(!changed || looks.isBare(look)).onClick(() => {
+      store.changeTemplate(using.id, look).then(() => new Notice(`ATM: "${using.name}" is updated.`), fail);
+    }));
+    row.addButton((button) => button.setButtonText('Save as New Template').setDisabled(looks.isBare(look)).onClick(() => {
+      new TemplateName(studio.app, { title: 'Save as new template', action: 'Save template' }, (name) => {
+        store.addTemplate(name, look).then((made) => { studio.recipe.template = made.id; studio.go(studio.step); new Notice(`ATM: the template "${made.name}" is saved.`); }, fail);
+      }).open();
+    }));
+    if (!using) return;
+    new Setting(host).setName(`"${using.name}"`).setDesc('Deleting a template leaves the tokens made from it as they are.')
+      .addButton((button) => button.setButtonText('Rename').onClick(() => {
+        new TemplateName(studio.app, { title: `Rename "${using.name}"`, action: 'Rename', name: using.name, except: using.id }, (name) => { store.changeTemplate(using.id, { name }).catch(fail); }).open();
+      }))
+      .addButton((button) => button.setButtonText('Delete').onClick(() => {
+        studio.recipe.template = '';
+        store.removeTemplate(using.id).then(() => new Notice(`ATM: the template "${using.name}" is deleted.`), fail);
+      }));
   }
 
   function background(host) {
@@ -121,7 +203,7 @@ function steps(obsidian, parts, studio) {
     heading(host, 'Cutout', 'Optional. Let part of the art show over the frame: a head, a weapon, a wing. Skip this and the token stays inside its frame.');
     if (studio.whole) { host.createEl('p', { text: 'A cutout needs a frame or a backdrop to rise over. Choose one first.', cls: 'atm-studio__hint' }); return; }
     const has = Boolean(studio.recipe.cutout);
-    const row = new Setting(host).setName(has ? 'This token has a cutout' : 'No cutout').setDesc(has ? 'The area you drew shows over the frame.' : 'Draw the area of the art that should show over the frame.');
+    const row = new Setting(host).setName(has ? 'This token has a cutout' : 'No cutout').setDesc(has ? `The area you ${isBrush(studio.recipe.cutout) ? 'painted' : 'drew'} shows over the frame.` : 'Mark the area of the art that should show over the frame: plot lines around a simple one, or paint a detailed one with the brush.');
     row.addButton((button) => button.setCta().setButtonText(has ? 'Change the cutout' : 'Draw a cutout').onClick(() => studio.drawCutout()));
     if (has) row.addButton((button) => button.setButtonText('Remove').onClick(() => { studio.set({ cutout: null }); studio.go(studio.step); }));
     host.createEl('p', { text: 'Atlas draws a token inside its square. What rises over the frame needs room in that square, so the frame of a cutout token is drawn a little smaller than a token without one.', cls: 'atm-studio__hint' });
@@ -193,13 +275,14 @@ function steps(obsidian, parts, studio) {
       new Setting(host).setName('New folder\'s name').setDesc('A "/" makes a folder inside another: Monsters/Goblins.').addText((text) => text.setValue(recipe.folder).onChange((value) => { studio.recipe.folder = folderOf(value); }));
     }
     new Setting(host).setName('Make player character').setDesc('Puts the token on the Players tab of Atlas\' asset manager.').addToggle((toggle) => toggle.setValue(recipe.playerCharacter).onChange((on) => { studio.recipe.playerCharacter = on; }));
+    templateOptions(host);
   }
 
   return [
     { id: 'picture', label: 'Picture', draw: picture, state: () => (studio.art ? 'Chosen' : 'Choose one') },
     { id: 'background', label: 'Background', draw: background, state: () => [studio.recipe.removeBackground ? 'Removed' : null, studio.recipe.backdrop ? 'Backdrop' : null].filter(Boolean).join(', ') || 'None' },
     { id: 'frame', label: 'Frame', draw: frame, state: () => { const entry = studio.recipe.frame ? studio.store.entry('frame', studio.recipe.frame.id) : null; return entry ? entry.name : 'None'; } },
-    { id: 'cutout', label: 'Cutout', draw: cutout, state: () => (studio.recipe.cutout ? 'Drawn' : 'Skipped') },
+    { id: 'cutout', label: 'Cutout', draw: cutout, state: () => (isBrush(studio.recipe.cutout) ? 'Painted' : studio.recipe.cutout ? 'Drawn' : 'Skipped') },
     { id: 'finish', label: 'Finish', draw: finish, state: () => studio.recipe.collection || '' },
   ];
 }
