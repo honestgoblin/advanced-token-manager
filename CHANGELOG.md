@@ -4,6 +4,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+## 0.1.6 - 2026-12-12
+
 ### Added
 
 - Bulk import of frames and backdrops. "Bulk Import…" on the side panel's Frames and Backdrops tabs (or **Bulk import frames or backdrops from a folder** in the command palette) asks for a folder on your computer and lists its pictures: each with its picture, its file name, a name taken from the file name that you can type over, and tags. Set tags for all of them at once, use the names of the folders inside as tags, untick what you do not want, and send a single picture to the other library. "Add to library" puts them all into your libraries; a frame's opening and whether it takes a colour are measured as for a frame added alone. "Add to library and export as a pack…" does the same and then opens the pack export with those pictures chosen.
