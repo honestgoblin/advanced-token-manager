@@ -134,10 +134,16 @@ function looksPlain(data, width, height) {
  * What is painted "keep" never goes and is a wall the removal does not cross, which is what stops
  * it where a background fades into the figure. What is painted "remove" always goes, and the
  * removal spreads on from there as it does from the border, so one dab clears a closed-in patch.
+ *
+ * With `byHand` no background is read from the border: the brush alone says what goes. That is for
+ * a picture with no plain background to read, a see-through one or one with a busy background,
+ * where a colour read from the border would take parts of the figure. What is painted "remove"
+ * goes. And once anything is painted "keep", all that is not kept goes: the user paints the figure,
+ * or draws round it and has the outline filled, and whatever the background is, it comes off.
  */
-function removeBackground(data, width, height, tolerance, enclosed, mask) {
+function removeBackground(data, width, height, tolerance, enclosed, mask, byHand) {
   const out = new Uint8ClampedArray(data);
-  const fit = fitBackground(data, width, height);
+  const fit = byHand ? null : fitBackground(data, width, height);
   const painted = mask && mask.length === width * height ? mask : null;
   if (!fit && !painted) return out;
   const limit = Math.min(80, Math.max(4, tolerance));
@@ -153,8 +159,9 @@ function removeBackground(data, width, height, tolerance, enclosed, mask) {
     queue[tail++] = index;
   };
   if (painted) {
+    const allElse = Boolean(byHand) && painted.includes(KEEP);
     for (let index = 0; index < painted.length; index++) {
-      if (painted[index] !== REMOVE) continue;
+      if (painted[index] !== REMOVE && !(allElse && painted[index] !== KEEP)) continue;
       gone[index] = 1;
       queue[tail++] = index;
     }

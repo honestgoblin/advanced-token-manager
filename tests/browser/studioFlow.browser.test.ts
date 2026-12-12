@@ -9,7 +9,7 @@ import { loadAtm, standInObsidian, standInPlugin, Vault } from './standIn';
 interface Template { id: string; name: string; frame: { id: string; color?: string } | null; backdrop: { kind: string; color?: string; id?: string } | null }
 interface Store { templates: Template[]; lastTemplate: string; addTemplate: (name: string, look: object) => Promise<Template>; recipes: Record<string, Recipe>; adoptedArt: () => string[]; takeRingsOff: (paths: string[]) => Promise<{ tokens: number; maps: number; open: string[] }> }
 interface Plugin { openStudio: (start?: object) => Promise<void>; openAtlasTokens: (only?: string) => Promise<void>; openConvert: () => Promise<void>; store: Store; openFiles: string[]; loadData: () => Promise<{ recipes: Record<string, Recipe>; frames: Array<{ name: string; tags: string[]; star: boolean; tint: boolean; opening: number }> }> }
-interface Recipe { removeBackground?: { tolerance: number; fill?: boolean; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | { kind: string; strokes: Array<{ mode: string }> } | null; template?: string }
+interface Recipe { removeBackground?: { tolerance: number; fill?: boolean; byHand?: boolean; strokes: Array<{ mode: string; size: number; points: number[] }> } | null; adopted?: boolean; tokenId: string; imagePath: string; source: string; name: string; frame: { id: string; color?: string } | null; cutout: number[][] | { kind: string; strokes: Array<{ mode: string }> } | null; template?: string }
 
 const SIDE = 400;
 
@@ -198,11 +198,104 @@ describe('the token studio', () => {
     expect(pixel(await shownToken(), 0.03, 0.03)).toEqual([255, 255, 255, 255]);
   });
 
-  it('does not offer it for a picture that is see-through already', async () => {
-    const { plugin } = await setUp();
-    await plugin.openStudio({ file: await fileOf(figure(), 'clear.png') });
+  it('offers the brush alone for a picture that is see-through already, and takes nothing off it by itself', async () => {
+    const { plugin, notices } = await setUp();
+    // The figure on see-through ground, with a black boot at its foot and a grey shadow beside it
+    const picture = figure();
+    const c = picture.getContext('2d')!;
+    c.fillStyle = '#000000';
+    c.fillRect(170, 330, 60, 60);
+    c.fillStyle = '#808080';
+    c.fillRect(300, 350, 80, 30);
+    await plugin.openStudio({ file: await fileOf(picture, 'clear.png') });
     goTo('Background');
-    expect(studio().querySelector('.setting-item[data-name="Remove the background"]')).toBeNull();
+    const row = (): HTMLElement => studio().querySelector<HTMLElement>('.setting-item[data-name="Remove the background"]')!;
+    const removal = (): HTMLElement => document.querySelector<HTMLElement>('.atm-mask-modal')!;
+    expect(row().textContent).toContain('see-through already');
+    byText(row(), 'button', 'Remove the background').click();
+    await vi.waitFor(() => expect(removal()).not.toBeNull());
+    // Nothing is found by itself, so what sets that is not offered; the brush starts on Remove
+    expect(removal().textContent).toContain('Nothing found by itself');
+    expect(removal().querySelector('.setting-item[data-name="How much to take"]')).toBeNull();
+    expect(removal().querySelector('.setting-item[data-name="Remove closed-in patches"]')).toBeNull();
+    expect(removal().querySelector('[data-mode="remove"]')!.getAttribute('aria-pressed')).toBe('true');
+    // Applied with nothing painted, the picture stays as it is
+    byText(removal(), 'button', 'Apply').click();
+    expect(row().textContent).toContain('see-through already');
+    expect(byText(studio(), '.atm-studio__step', 'Background').textContent).toContain('None');
+
+    byText(row(), 'button', 'Remove the background').click();
+    await vi.waitFor(() => expect(removal()).not.toBeNull());
+    removal().querySelector<HTMLInputElement>('.setting-item[data-name="Preview"] input')!.click();
+    const canvas = removal().querySelector<HTMLCanvasElement>('canvas')!;
+    const box = canvas.getBoundingClientRect();
+    const event = (name: string, x: number, y: number): PointerEvent => new PointerEvent(name, { clientX: box.left + x * box.width, clientY: box.top + y * box.height, button: 0, pointerId: 1, bubbles: true });
+    type(removal().querySelector<HTMLInputElement>('.setting-item[data-name="Brush size"] input')!, '0.12');
+    canvas.dispatchEvent(event('pointerdown', 0.76, 0.91));
+    for (let step = 1; step <= 8; step++) canvas.dispatchEvent(event('pointermove', 0.76 + 0.18 * step / 8, 0.91));
+    canvas.dispatchEvent(event('pointerup', 0.94, 0.91));
+    expect(pixel(canvas, 0.85, 0.91)[3]).toBe(0);
+    byText(removal(), 'button', 'Apply').click();
+    expect(row().textContent).toContain('The background is removed by brush, with 1 brush stroke');
+    const shown = await shownToken();
+    // The shadow is gone; the figure and its black boot, which a colour read from the see-through border would take, stay
+    expect(pixel(shown, 0.85, 0.91)[3]).toBe(0);
+    expect(pixel(shown, 0.5, 0.9)).toEqual([0, 0, 0, 255]);
+    expect(pixel(shown, 0.5, 0.5)[3]).toBe(255);
+    expect(pixel(shown, 0.5, 0.5)[0]).toBeGreaterThan(150);
+
+    goTo('Finish');
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    const made = Object.values((await plugin.loadData()).recipes)[0]!;
+    expect(made.removeBackground).toMatchObject({ byHand: true, strokes: [{ mode: 'remove' }] });
+    await plugin.openStudio({ recipe: made });
+    goTo('Background');
+    expect(row().textContent).toContain('The background is removed by brush');
+    expect(pixel(await shownToken(), 0.85, 0.91)[3]).toBe(0);
+  });
+
+  it('takes any background off a picture by what the brush keeps, where ATM finds no plain one', async () => {
+    const { plugin } = await setUp();
+    const busy = canvasOf(SIDE, (c) => {
+      for (let x = 0; x < SIDE; x += 20) for (let y = 0; y < SIDE; y += 20) { c.fillStyle = (x + y) % 40 === 0 ? '#204080' : '#c0a020'; c.fillRect(x, y, 20, 20); }
+    });
+    await plugin.openStudio({ file: await fileOf(busy, 'busy.png') });
+    goTo('Background');
+    const row = studio().querySelector<HTMLElement>('.setting-item[data-name="Remove the background"]')!;
+    expect(row.textContent).toContain('ATM finds no plain background in this picture');
+    expect(studio().textContent).toContain('a backdrop would not show behind it');
+    byText(row, 'button', 'Remove the background').click();
+    await vi.waitFor(() => expect(document.querySelector('.atm-mask-modal')).not.toBeNull());
+    const removal = document.querySelector<HTMLElement>('.atm-mask-modal')!;
+    expect(removal.textContent).toContain('Nothing found by itself');
+    // The brush starts on Keep: what is drawn round and so filled stays, and all the rest of the background comes off
+    expect(removal.querySelector('[data-mode="keep"]')!.getAttribute('aria-pressed')).toBe('true');
+    const canvas = removal.querySelector<HTMLCanvasElement>('canvas')!;
+    const box = canvas.getBoundingClientRect();
+    const event = (name: string, [x, y]: number[]): PointerEvent => new PointerEvent(name, { clientX: box.left + x * box.width, clientY: box.top + y * box.height, button: 0, pointerId: 1, bubbles: true });
+    type(removal.querySelector<HTMLInputElement>('.setting-item[data-name="Brush size"] input')!, '0.04');
+    const round = [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7], [0.3, 0.3]];
+    canvas.dispatchEvent(event('pointerdown', round[0]!));
+    for (const corner of round.slice(1)) canvas.dispatchEvent(event('pointermove', corner));
+    canvas.dispatchEvent(event('pointerup', round[4]!));
+    removal.querySelector<HTMLInputElement>('.setting-item[data-name="Preview"] input')!.click();
+    expect(pixel(canvas, 0.5, 0.5)[3]).toBe(255);
+    expect(pixel(canvas, 0.3, 0.5)[3]).toBe(255);
+    expect(pixel(canvas, 0.1, 0.1)[3]).toBe(0);
+    expect(pixel(canvas, 0.85, 0.5)[3]).toBe(0);
+    // Red inside what is kept takes that part alone
+    removal.querySelector<HTMLElement>('[data-mode="remove"]')!.click();
+    canvas.dispatchEvent(event('pointerdown', [0.5, 0.5]));
+    canvas.dispatchEvent(event('pointerup', [0.5, 0.5]));
+    expect(pixel(canvas, 0.5, 0.5)[3]).toBe(0);
+    expect(pixel(canvas, 0.4, 0.4)[3]).toBe(255);
+    byText(removal, 'button', 'Apply').click();
+    expect(studio().querySelector('.setting-item[data-name="Remove the background"]')!.textContent).toContain('The background is removed by brush, with 2 brush strokes');
+    expect(studio().textContent).not.toContain('a backdrop would not show behind it');
+    const shown = await shownToken();
+    expect(pixel(shown, 0.4, 0.4)[3]).toBe(255);
+    expect(pixel(shown, 0.1, 0.1)[3]).toBe(0);
   });
 
   it('keeps the cutout step optional, and draws the frame smaller for a cutout that reaches past it', async () => {

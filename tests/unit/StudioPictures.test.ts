@@ -204,11 +204,32 @@ describe('the brush that corrects background removal', () => {
     for (let index = 0; index < mask.length; index++) expect(cleared[index * 4 + 3]).toBe(mask[index] === brush.REMOVE ? 0 : 255);
   });
 
+  it('takes any background off by hand: all that is not kept once something is, and else only what is painted away', () => {
+    // A picture of stripes, which is no background removal can read
+    const busy = new Uint8ClampedArray(SIDE * SIDE * 4);
+    for (let at = 0; at < SIDE * SIDE; at++) busy.set((at % SIDE) % 8 < 4 ? [200, 30, 30, 255] : [30, 30, 200, 255], at * 4);
+    const alpha = (pixels: Uint8ClampedArray, x: number, y: number): number => pixels[(y * SIDE + x) * 4 + 3]!;
+    const middle = Math.floor(SIDE / 2);
+    expect(removal.removeBackground(busy, SIDE, SIDE, 24, false, null, true)).toEqual(busy);
+    const away = removal.removeBackground(busy, SIDE, SIDE, 24, false, brush.maskOf([{ mode: 'remove', size: 0.2, points: [0.5, 0.5] }], SIDE, SIDE, false), true);
+    expect(alpha(away, middle, middle)).toBe(0);
+    expect(alpha(away, 2, 2)).toBe(255);
+    const kept = removal.removeBackground(busy, SIDE, SIDE, 24, false, brush.maskOf([{ mode: 'keep', size: 0.3, points: [0.5, 0.5] }, { mode: 'remove', size: 0.05, points: [0.5, 0.5] }], SIDE, SIDE, false), true);
+    expect(alpha(kept, middle + 6, middle)).toBe(255);
+    expect(alpha(kept, middle, middle)).toBe(0);
+    expect(alpha(kept, 2, 2)).toBe(0);
+    expect(alpha(kept, SIDE - 3, middle)).toBe(0);
+    // Where a background is found, a keep stroke takes nothing else away
+    expect(alpha(removal.removeBackground(busy, SIDE, SIDE, 24, false, brush.maskOf([{ mode: 'keep', size: 0.3, points: [0.5, 0.5] }], SIDE, SIDE, false), false), 2, 2)).toBe(255);
+  });
+
   it('belongs to the token\'s recipe, and a recipe from before the brush has none', () => {
     const base = { source: 'ATM/sources/orc.png', name: 'Orc' };
     const stroke = { mode: 'keep', size: 0.06, points: [0.2, 0.3, 0.4, 0.5] };
-    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30, enclosed: true, strokes: [stroke, { mode: 'nonsense' }] } })!.removeBackground).toEqual({ tolerance: 30, enclosed: true, fill: false, strokes: [stroke] });
-    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30 } })!.removeBackground).toEqual({ tolerance: 30, enclosed: false, fill: false, strokes: [] });
+    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30, enclosed: true, strokes: [stroke, { mode: 'nonsense' }] } })!.removeBackground).toEqual({ tolerance: 30, enclosed: true, fill: false, byHand: false, strokes: [stroke] });
+    expect(recipes.readRecipe({ ...base, removeBackground: { tolerance: 30 } })!.removeBackground).toEqual({ tolerance: 30, enclosed: false, fill: false, byHand: false, strokes: [] });
+    // A picture with no plain background to find has the brush alone
+    expect(recipes.readRecipe({ ...base, removeBackground: { byHand: true, strokes: [{ ...stroke, mode: 'remove' }] } })!.removeBackground).toMatchObject({ byHand: true, strokes: [{ mode: 'remove' }] });
     expect(recipes.readRecipe(base)!.removeBackground).toBeNull();
     expect(recipes.isPlain(recipes.readRecipe({ ...base, removeBackground: { strokes: [stroke] } })!)).toBe(false);
   });
