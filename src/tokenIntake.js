@@ -60,7 +60,7 @@ module.exports = (obsidian, Studio) => {
       const host = this.contentEl;
       host.empty();
       if (this.rows.length === 0) {
-        host.createEl('p', { text: this.moving > 0 ? 'That folder holds only moving pictures (GIF, WebM, MP4). Make those one at a time with "New token".' : 'That folder holds no portrait ATM reads: no PNG, WebP or JPG picture.' });
+        host.createEl('p', { text: this.moving > 0 ? 'That folder holds only moving pictures (GIF, WebM, MP4). Make those one at a time with "Make a new token".' : 'That folder holds no portrait ATM reads: no PNG, WebP or JPG picture.' });
         return;
       }
       this.collections = await this.store.collections();
@@ -70,7 +70,7 @@ module.exports = (obsidian, Studio) => {
       this.collection = this.collections.includes(this.store.lastCollection) ? this.store.lastCollection : this.collections[0];
 
       host.createEl('p', { text: 'Every ticked portrait of the folder becomes a token with the look chosen here, under the name and tags it has in the list. "Edit" opens one in the studio to move its art, take off its background or give it a cutout before it is saved. Nothing has to be right now: every token can be opened from the token panel later and changed.', cls: 'atm-pack__lead' });
-      const left = [this.more > 0 ? `The folder holds ${counted(this.more, 'more picture')} than ATM takes in one go (${intake.MOST}): save these, then choose the folder again for the rest.` : '', this.moving > 0 ? `${counted(this.moving, 'moving picture')} (GIF, WebM, MP4) ${this.moving === 1 ? 'is' : 'are'} left out: make ${this.moving === 1 ? 'it' : 'those'} one at a time with "New token".` : ''].filter((note) => note !== '');
+      const left = [this.more > 0 ? `The folder holds ${counted(this.more, 'more picture')} than ATM takes in one go (${intake.MOST}): save these, then choose the folder again for the rest.` : '', this.moving > 0 ? `${counted(this.moving, 'moving picture')} (GIF, WebM, MP4) ${this.moving === 1 ? 'is' : 'are'} left out: make ${this.moving === 1 ? 'it' : 'those'} one at a time with "Make a new token".` : ''].filter((note) => note !== '');
       if (left.length > 0) host.createEl('p', { text: left.join(' '), cls: 'atm-pack__lead' });
 
       new Setting(host).setName('Template').setDesc(this.store.templates.length === 0 ? 'You have no template yet, so each token is its whole picture. Save one from the studio\'s Finish step, under "Template options", to give many tokens a frame and backdrop at once.' : 'The frame, its colour and the backdrop every token gets. A row you edited keeps the look you gave it.').addDropdown((dropdown) => {

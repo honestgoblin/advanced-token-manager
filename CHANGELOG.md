@@ -15,6 +15,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 - A pack is now a zip file, `<name>.atmpack.zip`, with every picture a file of its own beside an `atmpack.json` that names them. It uploads anywhere a zip does, and a pack can be far larger than before. Packs of the older kind, `.atmpack`, are still added as before; ATM no longer makes them.
 - "Export pack" asks where on your computer to save the zip, the Desktop to begin with. Where Obsidian cannot ask, the pack goes to `ATM/packs` in the vault as before.
+- The side panel's "New token" button reads "Make a new token".
 - The side panel's "Atlas tokens…" button reads "Edit existing Atlas Tokens", which is what it is for: a ring or new art for a token Atlas already has.
 - A zip dropped on the side panel is opened as a pack. "Import a pack…" takes `.zip` and `.atmpack` files.
 
@@ -25,7 +26,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 - Templates do not travel in a pack. A token from a pack keeps its look, but names no template.
 - ATM still makes no network request. To share a pack by link, upload the zip wherever you like and link to it; whoever follows the link downloads the zip and adds it with "Import a pack…".
 - A pack takes at most 500 frames and backdrops and 500 tokens, and "Bulk Import…" takes 500 pictures in one go.
-- Bulk token creation takes still pictures only (PNG, JPG, WebP). Moving pictures (GIF, WebM, MP4) are counted and left out: make those one at a time with "New token".
+- Bulk token creation takes still pictures only (PNG, JPG, WebP). Moving pictures (GIF, WebM, MP4) are counted and left out: make those one at a time with "Make a new token".
 - Bulk token creation takes off no backgrounds by itself. Open a row with "Edit", or the token later, for that.
 
 ## 0.1.5 - 2026-12-11
