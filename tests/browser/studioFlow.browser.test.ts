@@ -518,7 +518,14 @@ describe('the panel\'s list of tokens', () => {
     expect(impRecipe.imagePath).toMatch(/^atlas-vtt\/collections\/Default\/tokens\/Monsters\/Fiends\/imp_\d+_[a-z0-9]+\.webp$/);
     expect(vault.files.has(impRecipe.imagePath)).toBe(true);
     expect(Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'guard')!.imagePath).toMatch(/^atlas-vtt\/assets\//);
-    expect(titles(host)).toEqual(['Folders']);
+    expect(titles(host)).toEqual([]);
+    // The folders wait behind one row with their number, closed at the top until it is clicked
+    const folders = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__folders > button')!;
+    expect([folders().textContent, folders().getAttribute('aria-expanded')]).toEqual(['▸ Folders3', 'false']);
+    expect(host.querySelector('.atm-tokens__add')).toBeNull();
+    folders().click();
+    expect(folders().getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.atm-tokens__add')!.textContent).toBe('+ New folder');
     // The tokens used last are open to begin with, behind a row that closes them
     const recent = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__recent > button')!;
     expect([recent().textContent, recent().getAttribute('aria-expanded')]).toEqual(['▾ Recent2', 'true']);
@@ -605,6 +612,7 @@ describe('the panel\'s list of tokens', () => {
     expect(read.writtenFor).toBe('Default');
     await vi.waitFor(async () => expect(Object.values((await plugin.loadData()).recipes)[0]).toMatchObject({ collection: 'Default', folder: 'NPCs', imagePath: filed }));
     redraw();
+    host.querySelector<HTMLElement>('.atm-tokens__folders > button')!.click();
     byText(host, '.atm-tokens__folder', 'NPCs').click();
     expect(shown(host)).toEqual(['imp']);
   });

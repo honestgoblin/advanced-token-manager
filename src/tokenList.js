@@ -216,34 +216,44 @@ module.exports = (obsidian) => {
     }
 
     /**
-     * A list of tokens behind one row that reads as a folder does, with their number, to open and
-     * close. `key` names where `view` keeps whether it is open; until the user has clicked it, it is
-     * as `open` says. The tokens used last start open. The tokens filed nowhere start closed, so that
-     * many loose tokens do not push the folders out of sight.
+     * A part of the list behind one row that reads as a folder does, with a number, to open and close.
+     * `key` names where `view` keeps whether it is open; until the user has clicked it, it is as `open`
+     * says. `fill(box)` draws what it holds. Answers nothing.
      */
-    function fold(key, title, list, where, open) {
-      if (list.length === 0) return;
+    function section(key, title, count, one, open, fill) {
       const shown = typeof view[key] === 'boolean' ? view[key] : open;
       const box = body.createDiv({ cls: `atm-panel__tokens atm-tokens__fold atm-tokens__${key}` });
-      const head = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-expanded': String(shown), 'aria-label': `${title}, ${list.length} token${list.length === 1 ? '' : 's'}` } });
+      const head = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder atm-tokens__head', attr: { type: 'button', 'aria-expanded': String(shown), 'aria-label': `${title}, ${count} ${one}${count === 1 ? '' : 's'}` } });
       head.createSpan({ text: `${shown ? '▾' : '▸'} ${title}` });
-      head.createSpan({ text: String(list.length), cls: 'atm-studio__state' });
+      head.createSpan({ text: String(count), cls: 'atm-studio__state' });
       head.addEventListener('click', () => { view[key] = !shown; draw(); });
-      if (shown) for (const recipe of list) row(box, recipe, where);
+      if (shown) fill(box);
     }
 
+    /**
+     * A list of tokens as a section. The tokens used last start open. The tokens filed nowhere start
+     * closed, so that many loose tokens do not push the rest out of sight.
+     */
+    function fold(key, title, list, where, open) {
+      if (list.length > 0) section(key, title, list.length, 'token', open, (box) => { for (const recipe of list) row(box, recipe, where); });
+    }
+
+    /**
+     * The folders as a section, with "+ New folder" inside it. At the top it starts closed; inside a
+     * folder it starts open, since the folders there are the way further in.
+     */
     function folders() {
       const list = model.childFolders(store.folders, recipes, view.folder);
-      body.createEl('h4', { text: 'Folders', cls: 'atm-tokens__title' });
-      const box = body.createDiv({ cls: 'atm-panel__tokens' });
-      for (const folder of list) {
-        const button = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-label': `Open folder ${folder.name}` } });
-        button.createSpan({ text: folder.name });
-        button.createSpan({ text: String(folder.count), cls: 'atm-studio__state' });
-        button.addEventListener('click', () => open(folder.path));
-      }
-      box.createEl('button', { text: '+ New folder', cls: 'atm-panel__token atm-tokens__add', attr: { type: 'button' } })
-        .addEventListener('click', () => new FolderDialog(app, view.folder, (path) => store.addFolder(path)).open());
+      section('folders', 'Folders', list.length, 'folder', view.folder !== '', (box) => {
+        for (const folder of list) {
+          const button = box.createEl('button', { cls: 'atm-panel__token atm-tokens__folder', attr: { type: 'button', 'aria-label': `Open folder ${folder.name}` } });
+          button.createSpan({ text: folder.name });
+          button.createSpan({ text: String(folder.count), cls: 'atm-studio__state' });
+          button.addEventListener('click', () => open(folder.path));
+        }
+        box.createEl('button', { text: '+ New folder', cls: 'atm-panel__token atm-tokens__add', attr: { type: 'button' } })
+          .addEventListener('click', () => new FolderDialog(app, view.folder, (path) => store.addFolder(path)).open());
+      });
     }
 
     function crumbs() {
