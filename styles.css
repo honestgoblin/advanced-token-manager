@@ -942,3 +942,60 @@
 .atm-tokens__fold {
   margin-top: var(--size-4-2);
 }
+
+.atm-tokens__filter {
+  margin: var(--size-4-2) 0;
+}
+
+.atm-tokens__filterbar {
+  display: flex;
+  gap: var(--size-2-2);
+}
+
+.atm-tokens__filterhead {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--size-4-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: auto;
+  padding: var(--size-2-3) var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+  text-align: left;
+}
+
+.atm-tokens__filterhead.is-on {
+  border-color: var(--interactive-accent);
+}
+
+.atm-tokens__filterstate {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atm-tokens__filterhead.is-on .atm-tokens__filterstate {
+  color: var(--text-accent);
+}
+
+.atm-tokens__filterclear {
+  flex: none;
+  height: auto;
+}
+
+.atm-tokens__filterhint {
+  margin: var(--size-4-2) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-tokens__tagcount {
+  margin-left: var(--size-2-3);
+  opacity: 0.6;
+  font-size: var(--font-ui-smaller);
+}

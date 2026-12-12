@@ -134,3 +134,13 @@ describe('the list of tokens', () => {
     expect(names(tokens.tokensIn(made, { folder: 'Monsters/Goblins', text: 'dragon' }))).toEqual([]);
   });
 });
+
+describe('the filter by tag of the token list', () => {
+  it('counts a tag once whatever its capitals, spelled as most tokens spell it, most used first', async () => {
+    const model = (await import('../../src/tokenModel.js')).default;
+    const recipes = [{ tags: ['Elf', 'rogue'] }, { tags: ['elf', 'Rogue'] }, { tags: ['Elf', 'Bard'] }, { tags: ['Rogue', 'elf', 'ELF'] }];
+    expect(model.filterTags(recipes)).toEqual([{ name: 'Elf', count: 4 }, { name: 'Rogue', count: 3 }, { name: 'Bard', count: 1 }]);
+    const named = recipes.map((recipe, at) => ({ ...recipe, name: `t${at}`, folder: '' }));
+    expect(model.tokensIn(named, { text: '', tags: ['elf', 'ROGUE'], folder: '' }).map((recipe: { name: string }) => recipe.name)).toEqual(['t0', 't1', 't3']);
+  });
+});

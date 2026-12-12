@@ -554,8 +554,21 @@ describe('the panel\'s list of tokens', () => {
     expect(titles(host)).toEqual(['Found']);
     expect(shown(host)).toEqual(['imp']);
     type(host.querySelector<HTMLInputElement>('input[type=search]')!, '');
+    // The tags wait behind "Filter by tag", which says how many there are and, once one is on, which
+    const filter = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__filterhead')!;
+    expect([filter().textContent, filter().getAttribute('aria-expanded')]).toEqual(['▸ Filter by tag2 tags', 'false']);
+    expect(host.querySelector('.atm-library__tags')).toBeNull();
+    filter().click();
+    expect(host.querySelector('.atm-tokens__filterhint')!.textContent).toContain('Click a tag to show only the tokens that carry it');
+    expect([...host.querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['Fire1', 'small1']);
     byText(host, '.atm-library__tags .atm-chip', 'Fire').click();
     expect(shown(host)).toEqual(['imp']);
+    filter().click();
+    expect(filter().textContent).toBe('▸ Filter by tag1 on: Fire');
+    expect(shown(host)).toEqual(['imp']);
+    host.querySelector<HTMLElement>('.atm-tokens__filterclear')!.click();
+    expect(filter().textContent).toBe('▸ Filter by tag2 tags');
+    expect(host.querySelector('.atm-tokens__filterclear')).toBeNull();
   });
 
   it('offers the tags the collection registers in Atlas, and writes a token\'s tags as Atlas spells them', async () => {

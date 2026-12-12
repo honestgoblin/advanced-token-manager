@@ -65,9 +65,28 @@ function tokensIn(recipes, filter) {
   const searching = text !== '' || tags.length > 0;
   return recipes
     .filter((recipe) => (searching ? isWithin(recipe.folder, folder) : recipe.folder === folder)
-      && tags.every((tag) => recipe.tags.includes(tag))
+      && tags.every((tag) => recipe.tags.some((own) => own.toLowerCase() === String(tag).toLowerCase()))
       && (text === '' || recipe.name.toLowerCase().includes(text) || recipe.folder.toLowerCase().includes(text) || recipe.tags.some((tag) => tag.toLowerCase().includes(text))))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-module.exports = { DEFAULT_FOLDERS, RECENT, folderOf, withParents, readFolders, withFolder, isWithin, childFolders, recent, tokensIn };
+/**
+ * The tags the tokens carry, to filter by: each once whatever its capitals ("elf" and "Elf" are one
+ * tag, spelled as most tokens spell it and with the capital where they are even), by how many tokens carry it, most used first.
+ */
+function filterTags(recipes) {
+  const found = new Map();
+  for (const recipe of recipes) {
+    for (const key of new Set(recipe.tags.map((tag) => tag.toLowerCase()))) {
+      const entry = found.get(key) || { count: 0, spellings: new Map() };
+      entry.count += 1;
+      for (const tag of recipe.tags) if (tag.toLowerCase() === key) entry.spellings.set(tag, (entry.spellings.get(tag) || 0) + 1);
+      found.set(key, entry);
+    }
+  }
+  return [...found.values()]
+    .map((entry) => ({ name: [...entry.spellings.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0], count: entry.count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+module.exports = { filterTags, DEFAULT_FOLDERS, RECENT, folderOf, withParents, readFolders, withFolder, isWithin, childFolders, recent, tokensIn };
