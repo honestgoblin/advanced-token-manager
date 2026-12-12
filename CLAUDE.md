@@ -19,3 +19,17 @@ Every time work on ATM runs into something Atlas' files and official API cannot 
 - Update an entry when a later Atlas release changes the picture, and keep the old state in a dated line. Do not delete entries.
 - Recording a request changes nothing about the rule above. ATM does not reach into Atlas' internals while it waits.
 - Nothing from this file is posted to Atlas' repository, or sent anywhere, without the user asking for it.
+
+## Every feature and fix goes in the change log and gets a Discord post
+
+Every time a new feature or a bug fix is made, do both of these as part of the same work, without being asked.
+
+- Add it to [CHANGELOG.md](CHANGELOG.md), in the same change as the code, so that it reaches `main` in the same merge.
+  - Put it under "Unreleased", below "Added", "Changed", "Fixed" or "Known limits". When a version is released, "Unreleased" becomes that version's heading with its date, and a new empty "Unreleased" goes above it.
+  - Write for someone who uses ATM, not for someone who reads its code: what they can do now, or what went wrong before and is right now.
+  - A change users cannot notice (tests, refactoring, this file) needs no entry.
+- Prepare a message for the ATM plugin thread on Atlas VTT's Discord and show it in the reply, in a code block ready to paste.
+  - Say what is new or fixed in plain words, name any limit a user will meet and the manual step around it, and link the change log.
+  - Say whether the change is released. Before a release it is "coming in the next release"; after one, name the version.
+  - Use Discord's own formatting: bold for the lead of each point, and a link in angle brackets so it draws no preview.
+  - The message is prepared, not sent. Nothing is posted to Discord without the user asking for it.
