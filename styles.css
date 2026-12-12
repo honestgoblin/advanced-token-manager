@@ -939,6 +939,6 @@
   border-color: var(--interactive-accent);
 }
 
-.atm-tokens__loose {
+.atm-tokens__fold {
   margin-top: var(--size-4-2);
 }

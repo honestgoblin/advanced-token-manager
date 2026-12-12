@@ -518,7 +518,14 @@ describe('the panel\'s list of tokens', () => {
     expect(impRecipe.imagePath).toMatch(/^atlas-vtt\/collections\/Default\/tokens\/Monsters\/Fiends\/imp_\d+_[a-z0-9]+\.webp$/);
     expect(vault.files.has(impRecipe.imagePath)).toBe(true);
     expect(Object.values((await plugin.loadData()).recipes).find((recipe) => recipe.name === 'guard')!.imagePath).toMatch(/^atlas-vtt\/assets\//);
-    expect(titles(host)).toEqual(['Recent', 'Folders']);
+    expect(titles(host)).toEqual(['Folders']);
+    // The tokens used last are open to begin with, behind a row that closes them
+    const recent = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__recent > button')!;
+    expect([recent().textContent, recent().getAttribute('aria-expanded')]).toEqual(['▾ Recent2', 'true']);
+    recent().click();
+    expect([recent().textContent, recent().getAttribute('aria-expanded')]).toEqual(['▸ Recent2', 'false']);
+    expect(shown(host)).toEqual([]);
+    recent().click();
     // The tokens filed nowhere wait behind one row with their number, closed until it is clicked
     const loose = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__loose > button')!;
     expect([loose().textContent, loose().getAttribute('aria-expanded')]).toEqual(['▸ Not in a folder1', 'false']);

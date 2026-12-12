@@ -15,7 +15,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 - A pack is now a zip file, `<name>.atmpack.zip`, with every picture a file of its own beside an `atmpack.json` that names them. It uploads anywhere a zip does, and a pack can be far larger than before. Packs of the older kind, `.atmpack`, are still added as before; ATM no longer makes them.
 - "Export pack" asks where on your computer to save the zip, the Desktop to begin with. Where Obsidian cannot ask, the pack goes to `ATM/packs` in the vault as before.
-- In the side panel's token list, "Not in a folder" is one row with the number of tokens in it, like a folder. It is closed to begin with; click it to see those tokens.
+- In the side panel's token list, "Recent" and "Not in a folder" are each one row with the number of tokens in it, like a folder, to open and close with a click. "Recent" is open to begin with and "Not in a folder" is closed.
 - The side panel's "New token" button reads "Make a new token".
 - The side panel's "Atlas tokens…" button reads "Edit existing Atlas Tokens", which is what it is for: a ring or new art for a token Atlas already has.
 - A zip dropped on the side panel is opened as a pack. "Import a pack…" takes `.zip` and `.atmpack` files.

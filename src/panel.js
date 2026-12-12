@@ -14,8 +14,8 @@ module.exports = (obsidian, parts) => {
       super(leaf);
       this.plugin = plugin;
       this.tab = 'tokens';
-      /** What the token list shows: kept here so that it survives a redraw. `loose` is whether "Not in a folder" is open. */
-      this.view = { text: '', tags: [], folder: '', loose: false };
+      /** What the token list shows: kept here so that it survives a redraw. `recent` and `loose` are whether "Recent" and "Not in a folder" are open, once the user has clicked them. */
+      this.view = { text: '', tags: [], folder: '' };
     }
 
     getViewType() { return VIEW; }
