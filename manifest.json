@@ -1,7 +1,7 @@
 {
   "id": "advanced-token-manager",
   "name": "Advanced Token Manager",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "minAppVersion": "1.8.7",
   "description": "Advanced Token Manager is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online. A token studio for Atlas VTT: frame a picture, remove its background, add a backdrop and save it as a token.",
   "author": "Ryan Carlson (Honest Goblin)",

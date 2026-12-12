@@ -4,6 +4,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+## 0.1.5 - 2026-12-11
+
 ### Changed
 
 - The Background step offers "Remove the background" for every still picture. Before, it was offered only when ATM found a plain background, so it was absent for a picture that is see-through already and for one with a busy background. For those, ATM takes nothing off by itself and the window is the brush alone. Paint green over the figure, or draw round it and let "Fill closed shapes" fill the outline: everything that is not green comes off, whatever the background. Or paint red over a single part that should go, such as a shadow under a figure.
