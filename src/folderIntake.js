@@ -48,7 +48,7 @@ module.exports = (obsidian) => {
     onOpen() {
       this.modalEl.addClass('atm-pack');
       this.modalEl.addClass('atm-intake');
-      this.titleEl.setText('Add a folder of pictures');
+      this.titleEl.setText(`Bulk import: ${this.ask.kind === 'backdrop' ? 'backdrops' : 'frames'}`);
       const host = this.contentEl;
       host.empty();
       if (this.rows.length === 0) {
