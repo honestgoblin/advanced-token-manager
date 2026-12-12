@@ -50,3 +50,28 @@ describe('a folder of pictures for the libraries', () => {
     expect(intake.tagsFor(row, '', false)).toEqual(['gold', 'fire']);
   });
 });
+
+describe('a folder of pictures for tokens', () => {
+  it('makes rows of the stills, with their folders, and counts the moving pictures it leaves out', () => {
+    const { rows, more, moving } = intake.tokenRowsOf([{ path: 'Set/Monsters/Goblin_Kin/scout.png' }, { path: 'Set/boss.webp' }, { path: 'Set/flame.gif' }, { path: 'Set/loop.webm' }, { path: 'Set/readme.md' }]);
+    expect([more, moving]).toEqual([0, 2]);
+    expect(rows).toEqual([
+      { path: 'Set/boss.webp', name: 'Boss', folders: [], tags: '', on: true },
+      { path: 'Set/Monsters/Goblin_Kin/scout.png', name: 'Scout', folders: ['Monsters', 'Goblin Kin'], tags: '', on: true },
+    ]);
+  });
+
+  it('keeps the capitals of a token\'s tags, each tag once whatever its capitals', () => {
+    const row = { tags: 'Goblinoid, scout', folders: ['Monsters', 'Goblin Kin'] };
+    expect(intake.tokenTags(row, 'Forest, goblinoid', true)).toEqual(['Goblinoid', 'scout', 'Forest', 'Monsters', 'Goblin Kin']);
+    expect(intake.tokenTags(row, '', false)).toEqual(['Goblinoid', 'scout']);
+  });
+
+  it('files a token in the folder for all, and below it in its own folders where asked', () => {
+    const row = { folders: ['Monsters', 'Goblin Kin'] };
+    expect(intake.tokenFolder('', row, false)).toBe('');
+    expect(intake.tokenFolder('Campaign', row, false)).toBe('Campaign');
+    expect(intake.tokenFolder('Campaign', row, true)).toBe('Campaign/Monsters/Goblin Kin');
+    expect(intake.tokenFolder('', row, true)).toBe('Monsters/Goblin Kin');
+  });
+});

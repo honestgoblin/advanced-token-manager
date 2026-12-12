@@ -11,6 +11,18 @@ const { frameFacts } = require('./libraryGrid.js');
 const KINDS = [['frame', 'Frame'], ['backdrop', 'Backdrop']];
 const counted = (count, one) => `${count} ${one}${count === 1 ? '' : 's'}`;
 
+/** Asks for a folder on the computer and hands its files, those of the folders inside too, to `then`. */
+function askFolder(host, then) {
+  const input = host.createEl('input', { attr: { type: 'file', webkitdirectory: '', multiple: '' }, cls: 'atm-hidden' });
+  input.addEventListener('change', () => {
+    const files = [...(input.files || [])];
+    input.remove();
+    if (files.length > 0) then(files);
+  });
+  input.addEventListener('cancel', () => input.remove());
+  input.click();
+}
+
 module.exports = (obsidian) => {
   const { Modal, Setting, Notice } = obsidian;
 
@@ -165,15 +177,10 @@ module.exports = (obsidian) => {
 
   /** Asks for a folder on the computer and opens the review of its pictures. */
   function chooseFolder(app, store, host, ask) {
-    const input = host.createEl('input', { attr: { type: 'file', webkitdirectory: '', multiple: '' }, cls: 'atm-hidden' });
-    input.addEventListener('change', () => {
-      const files = [...(input.files || [])];
-      input.remove();
-      if (files.length > 0) new FolderIntake(app, store, files, ask).open();
-    });
-    input.addEventListener('cancel', () => input.remove());
-    input.click();
+    askFolder(host, (files) => new FolderIntake(app, store, files, ask).open());
   }
 
   return { FolderIntake, chooseFolder };
 };
+
+module.exports.askFolder = askFolder;

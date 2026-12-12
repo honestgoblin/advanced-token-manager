@@ -354,20 +354,31 @@ module.exports = (obsidian) => class Store {
     const kept = [];
     // What the next token made in the studio starts with is the user's, not the pack's
     const { lastCollection, lastTemplate } = this;
-    this.held = true;
     try {
-      for (const { facts, source, finished } of list) {
-        const path = await this.keepSource(facts.name || 'token', source.data, source.extension);
-        const recipe = readRecipe({ ...facts, source: path });
-        kept.push(await this.saveToken(recipe, finished.data, finished.extension));
-        if (each) each(kept.length);
-      }
+      await this.batch(async () => {
+        for (const { facts, source, finished } of list) {
+          const path = await this.keepSource(facts.name || 'token', source.data, source.extension);
+          const recipe = readRecipe({ ...facts, source: path });
+          kept.push(await this.saveToken(recipe, finished.data, finished.extension));
+          if (each) each(kept.length);
+        }
+      });
     } finally {
-      this.held = false;
       Object.assign(this, { lastCollection, lastTemplate });
       await this.save();
     }
     return kept;
+  }
+
+  /** Runs work that saves many times, as adding many tokens does, and writes the plugin's data down once at its end. */
+  async batch(run) {
+    this.held = true;
+    try {
+      return await run();
+    } finally {
+      this.held = false;
+      await this.save();
+    }
   }
 
   /**

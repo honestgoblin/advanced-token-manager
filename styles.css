@@ -917,3 +917,24 @@
   flex-wrap: wrap;
   gap: var(--size-4-2);
 }
+
+.atm-intake__shown canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.atm-intake__state {
+  grid-column: 1 / -1;
+  min-height: 1em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.atm-intake__act {
+  display: grid;
+  gap: var(--size-2-2);
+}
+
+.atm-intake__row.is-saved {
+  border-color: var(--interactive-accent);
+}

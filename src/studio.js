@@ -35,6 +35,10 @@ module.exports = (obsidian, parts) => {
      * picture, or nothing. `{ token, art }` takes in a token Atlas holds and ATM did not make
      * (`store.atlasTokens`): with `art: 'keep'` its stored picture gets a frame, with `art: 'replace'`
      * the user gives it a new picture. Either way it keeps its id, collection and place on the maps.
+     *
+     * `{ file, draft, done }` works on a token that is one of many being added (`tokenIntake.js`):
+     * `draft` is laid over the recipe the picture starts with, and the last step hands the recipe to
+     * `done` and saves nothing.
      */
     constructor(app, store, start) {
       super(app);
@@ -63,7 +67,7 @@ module.exports = (obsidian, parts) => {
 
     async onOpen() {
       this.modalEl.addClass('atm-studio');
-      this.titleEl.setText(this.adopting === 'keep' ? `Add a ring: ${this.recipe.name}` : this.adopting ? `Replace art: ${this.recipe.name}` : this.editing ? `Edit token: ${this.recipe.name}` : 'New token');
+      this.titleEl.setText(this.start.done ? `Edit before saving: ${(this.start.draft && this.start.draft.name) || 'token'}` : this.adopting === 'keep' ? `Add a ring: ${this.recipe.name}` : this.adopting ? `Replace art: ${this.recipe.name}` : this.editing ? `Edit token: ${this.recipe.name}` : 'New token');
       const layout = this.contentEl.createDiv({ cls: 'atm-studio__layout' });
       this.nav = layout.createEl('nav', { cls: 'atm-studio__steps', attr: { 'aria-label': 'Steps' } });
       // The step's own part scrolls; a button over its foot says when there is more below
@@ -111,7 +115,7 @@ module.exports = (obsidian, parts) => {
         if (this.adopting === 'keep') await this.takeBytes(await this.store.bytes(this.recipe.imagePath), this.recipe.imagePath.slice(this.recipe.imagePath.lastIndexOf('/') + 1), true);
         else if (this.adopting) this.art = null;
         else if (this.editing) await this.takeBytes(await this.store.bytes(this.recipe.source), this.recipe.source, false);
-        else if (this.start.file) await this.takeFile(this.start.file);
+        else if (this.start.file) await this.load(await this.start.file.arrayBuffer(), this.start.file.name, this.start.draft);
         else if (this.start.path) await this.takePath(this.start.path);
       } catch (error) {
         console.error('[ATM] Could not open the picture', error);
@@ -126,9 +130,28 @@ module.exports = (obsidian, parts) => {
       if (this.off) this.off();
       if (this.watch) this.watch.disconnect();
       if (this.sized) this.sized.disconnect();
+      this.release();
+      this.contentEl.empty();
+    }
+
+    /** Lets go of the pictures held in memory. */
+    release() {
       if (this.original && this.original.close) this.original.close();
       for (const picture of this.pictures.values()) if (picture.close) picture.close();
-      this.contentEl.empty();
+      this.original = null;
+      this.pictures = new Map();
+    }
+
+    /**
+     * Takes a new picture and lays `draft` over the recipe it starts with. With `finished` this makes
+     * a token without the window ever being opened, drawn exactly as the window would draw it.
+     */
+    async load(bytes, name, draft) {
+      await this.takeBytes(bytes, name, true);
+      if (!draft) return;
+      this.recipe = { ...this.recipe, ...draft };
+      if (this.whole) this.recipe.cutout = null;
+      this.makeArt();
     }
 
     async takeFile(file) {
@@ -304,9 +327,9 @@ module.exports = (obsidian, parts) => {
       this.back.disabled = this.step === 0;
       this.next.disabled = !this.art;
       const last = this.step === this.steps.length - 1;
-      this.next.setText(last ? (this.editing ? 'Save token' : 'Create token') : 'Next');
+      this.next.setText(last ? (this.start.done ? 'Done' : this.editing ? 'Save token' : 'Create token') : 'Next');
       this.find.setText(this.editing ? 'Save and find in Atlas' : 'Create and find in Atlas');
-      this.find.toggleClass('atm-hidden', !last);
+      this.find.toggleClass('atm-hidden', !last || Boolean(this.start.done));
       this.find.disabled = !this.art;
       this.body.scrollTop = this.step === from ? scrolled : 0;
       this.markMore();
@@ -360,6 +383,31 @@ module.exports = (obsidian, parts) => {
       }).open();
     }
 
+    /** The finished token's picture as it is stored: its bytes and its file's extension. */
+    async finished() {
+      let data = this.source.bytes;
+      let extension = this.source.extension;
+      if (!isPlain(this.recipe)) {
+        if (this.facts.moving) new Notice('ATM: recording the moving token; this takes as long as its loop runs.');
+        const made = this.facts.moving ? await parts.record(this) : { blob: await compose.blobOf((await this.compose(compose.MAX_SIDE)).canvas, 'image/webp', 0.92), extension: 'webp' };
+        data = await made.blob.arrayBuffer();
+        extension = made.extension;
+      } else if (!this.facts.moving && extension !== 'webp' && !isAnimated(data)) {
+        // A still that is the token as it is, is stored as Atlas stores stills: as WebP, where that is smaller
+        const smaller = await convert.toWebp(data);
+        if (smaller.byteLength < data.byteLength) { data = smaller; extension = 'webp'; }
+      }
+      return { data, extension };
+    }
+
+    /** Writes the token down: a copy of its source for later edits, and the token in Atlas' library. Answers the recipe as kept. */
+    async keep() {
+      const name = this.recipe.name.trim();
+      const { data, extension } = await this.finished();
+      const source = this.source.isNew ? await this.store.keepSource(name, this.source.bytes, this.source.extension) : this.recipe.source;
+      return this.store.saveToken({ ...this.recipe, name, source }, data, extension);
+    }
+
     /**
      * Makes the token: the picture, a copy of its source for later edits, and the token in Atlas' library.
      * With `find`, the user is then shown the way to it in Atlas: ATM cannot place a token on a map itself.
@@ -369,24 +417,13 @@ module.exports = (obsidian, parts) => {
       if (name === '') { new Notice('ATM: give the token a name.'); return; }
       if (!this.recipe.collection) { new Notice('ATM: choose a collection.'); return; }
       if (this.adopting === 'keep' && !this.recipe.frame) { new Notice('ATM: choose a frame for the token first.'); return; }
+      // One of many being added: the list it came from keeps the recipe and saves it there
+      if (this.start.done) { this.start.done({ ...this.recipe, name }); this.close(); return; }
       this.next.disabled = true;
       this.find.disabled = true;
       try {
-        let data = this.source.bytes;
-        let extension = this.source.extension;
-        if (!isPlain(this.recipe)) {
-          if (this.facts.moving) new Notice('ATM: recording the moving token; this takes as long as its loop runs.');
-          const made = this.facts.moving ? await parts.record(this) : { blob: await compose.blobOf((await this.compose(compose.MAX_SIDE)).canvas, 'image/webp', 0.92), extension: 'webp' };
-          data = await made.blob.arrayBuffer();
-          extension = made.extension;
-        } else if (!this.facts.moving && extension !== 'webp' && !isAnimated(data)) {
-          // A still that is the token as it is, is stored as Atlas stores stills: as WebP, where that is smaller
-          const smaller = await convert.toWebp(data);
-          if (smaller.byteLength < data.byteLength) { data = smaller; extension = 'webp'; }
-        }
-        const source = this.source.isNew ? await this.store.keepSource(name, this.source.bytes, this.source.extension) : this.recipe.source;
         const before = this.recipe.imagePath;
-        const kept = await this.store.saveToken({ ...this.recipe, name, source }, data, extension);
+        const kept = await this.keep();
         if (find) await this.showTheWay(kept);
         else new Notice(this.editing ? `ATM: "${name}" is updated.` : `ATM: "${name}" is in the collection "${this.recipe.collection}".`);
         if (this.adopting && this.start.token.ring) await this.ringsOff([before, kept.imagePath]);

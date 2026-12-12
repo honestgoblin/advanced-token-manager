@@ -54,7 +54,8 @@ module.exports = (obsidian, parts) => {
       if (this.tab === 'tokens') parts.tokenList(this.app, this.plugin, body, this.view);
       else parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
       const share = host.createDiv({ cls: 'atm-panel__packs' });
-      if (this.tab !== 'tokens') share.createEl('button', { text: 'Add a folder…', attr: { type: 'button', title: 'Add every picture of a folder on your computer in one go.' } }).addEventListener('click', () => this.plugin.addFolder(share, this.tab));
+      const folder = share.createEl('button', { text: 'Add a folder…', attr: { type: 'button', title: this.tab === 'tokens' ? 'Make tokens of every picture of a folder on your computer, all with one template.' : 'Add every picture of a folder on your computer in one go.' } });
+      folder.addEventListener('click', () => (this.tab === 'tokens' ? this.plugin.addTokenFolder(share) : this.plugin.addFolder(share, this.tab)));
       share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
       share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
     }
