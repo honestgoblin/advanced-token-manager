@@ -16,6 +16,8 @@ module.exports = (obsidian, parts) => {
       this.tab = 'tokens';
       /** What the token list shows: kept here so that it survives a redraw. `tagsOpen` is whether the filter by tag shows its tags; `recent`, `folders` and `loose` are whether "Recent", "Folders" and "Not in a folder" are open, once the user has clicked them. */
       this.view = { text: '', tags: [], folder: '' };
+      /** What each library shows: its search, the tags switched on and whether the filter by tag is open. */
+      this.libraries = { frame: {}, backdrop: {} };
     }
 
     getViewType() { return VIEW; }
@@ -53,7 +55,7 @@ module.exports = (obsidian, parts) => {
       }
       const body = host.createDiv({ cls: 'atm-panel__body' });
       if (this.tab === 'tokens') parts.tokenList(this.app, this.plugin, body, this.view);
-      else parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab });
+      else parts.libraryGrid(this.app, this.plugin.store, body, { kind: this.tab, fold: true, view: this.libraries[this.tab] });
       const share = host.createDiv({ cls: 'atm-panel__packs' });
       if (this.tab !== 'tokens') share.createEl('button', { text: 'Bulk Import…', attr: { type: 'button', title: `Add every picture of a folder on your computer to your ${this.tab === 'backdrop' ? 'backdrops' : 'frames'} in one go.` } }).addEventListener('click', () => this.plugin.addFolder(share, this.tab));
       share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());

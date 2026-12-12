@@ -399,3 +399,32 @@ describe('a folder of pictures', () => {
     expect(JSON.parse(strFromU8(files['atmpack.json']!)).frames.map((frame: { name: string }) => frame.name)).toEqual(['Deep cave', 'Ring gold 01']);
   });
 });
+
+describe('a library in the side panel', () => {
+  it('keeps its tags behind "Filter by tag", closed until asked for, and remembers what was switched on', async () => {
+    const one = await maker();
+    const { obsidian } = standInObsidian();
+    const { libraryGrid } = loadAtm<(o: unknown) => { libraryGrid: (app: unknown, store: Store, host: HTMLElement, ask: object) => void }>('libraryGrid.js')(obsidian);
+    const view = {};
+    const host = document.body.appendChild(document.createElement('div'));
+    const drawn = (): void => { host.replaceChildren(); libraryGrid(one.app, one.store, host, { kind: 'frame', fold: true, view }); };
+    drawn();
+    const head = (): HTMLElement => host.querySelector<HTMLElement>('.atm-tokens__filterhead')!;
+    const names = (): string[] => [...host.querySelectorAll('.atm-tile__name')].map((name) => name.textContent!);
+    expect([head().textContent, head().getAttribute('aria-expanded')]).toEqual(['▸ Filter by tag2 tags', 'false']);
+    expect(host.querySelector('.atm-library__tags')).toBeNull();
+    expect(host.querySelector<HTMLInputElement>('input[type=search]')).not.toBeNull();
+    head().click();
+    expect(host.querySelector('.atm-tokens__filterhint')!.textContent).toContain('Click a tag to show only the frames that carry it');
+    expect([...host.querySelectorAll('.atm-library__tags .atm-chip')].map((chip) => chip.textContent)).toEqual(['nature1', 'steampunk1']);
+    byText(host, '.atm-library__tags .atm-chip', 'steampunk').click();
+    expect(names()).toEqual(['Brass Cogs']);
+    // Drawn anew, as after any change to the library, it is as it was left
+    drawn();
+    expect(head().textContent).toBe('▾ Filter by tag1 on: steampunk');
+    expect(names()).toEqual(['Brass Cogs']);
+    host.querySelector<HTMLElement>('.atm-tokens__filterclear')!.click();
+    expect(names().length).toBeGreaterThan(1);
+    expect(host.querySelector('.atm-tokens__filterclear')).toBeNull();
+  });
+});
