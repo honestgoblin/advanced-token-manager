@@ -4,6 +4,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+## 0.1.7 - 2026-12-13
+
 ### Added
 
 - Link a statblock in the studio. The Finish step has a "Statblock" row: "Choose statblock" lists the statblock notes in your vault by name, and the one you pick is written into the token, so Atlas gives the token that statblock when you place it on a map. Listed are the notes Atlas takes for a statblock: those whose properties say `statblock: true` (statblocks made in Atlas, and Fantasy Statblocks' own) or `statblock: inline`, and those that hold a `statblock` code block. When you edit a token, the row shows the statblock it links now, also one you linked in Atlas' asset manager, and "Change" and "Remove link" change it. A token you save without touching the row keeps whatever link it has in Atlas. A token made with "Make bulk tokens…" can be given one through "Edit" on its row.
