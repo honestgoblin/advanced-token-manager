@@ -181,6 +181,41 @@ function tokenRecord(token, now) {
   return record;
 }
 
+/** The folder of a collection's encounters that holds what ATM writes there to place a token. */
+const PLACE_FOLDER = 'Advanced Token Manager';
+
+/**
+ * Where the one-token encounter of a library token lies. Atlas takes a JSON file below a
+ * collection's `encounters` folder in as an encounter, and draws an embedded one in a note as a
+ * card with "Place on map": the only way Atlas has to put a library token on the open map that
+ * starts from a file.
+ */
+function placePath(collection, id) {
+  return `${collectionFolder(collection)}/encounters/${PLACE_FOLDER}/place-${id}.json`;
+}
+
+/** What that encounter says of its token: Atlas looks the token up by its id, and takes the rest where the id finds nothing. */
+function placeRef(token) {
+  const ref = { id: token.id, name: String(token.name || '').trim() || 'Token', imagePath: token.imagePath };
+  if (typeof token.size === 'number' && Number.isFinite(token.size) && token.size > 0 && token.size !== 1) ref.size = token.size;
+  return ref;
+}
+
+/** The encounter file that holds one library token, as Atlas reads an encounter's JSON. */
+function placeEncounter(token, now) {
+  return JSON.stringify({ name: placeRef(token).name, tags: [], createdAt: now, modifiedAt: now, tokens: [placeRef(token)] }, null, 2);
+}
+
+/** Whether an encounter file ATM wrote earlier still says of the token what it would say now. */
+function placesToken(text, token) {
+  try {
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed.tokens) && parsed.tokens.length === 1 && JSON.stringify(parsed.tokens[0]) === JSON.stringify(placeRef(token)) && parsed.name === placeRef(token).name;
+  } catch {
+    return false;
+  }
+}
+
 function serialize(record) {
   return JSON.stringify({ [RECORD_KEY]: record }, null, 2);
 }
@@ -224,4 +259,4 @@ function isTokenRecord(record) {
     && typeof record.imagePath === 'string';
 }
 
-module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, serialize, parse, editedRecord, isTokenRecord };
+module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord };

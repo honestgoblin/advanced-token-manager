@@ -510,6 +510,30 @@ describe('the panel\'s list of tokens', () => {
     redraw();
     return { host, redraw };
   }
+  it('draws Atlas\' card of a token\'s one-token encounter under its row at a click on its pin, and takes it away at the next', async () => {
+    const { plugin, vault, notices } = await setUp();
+    await make(plugin, notices, 'imp');
+    const { obsidian } = standInObsidian();
+    const drawn: string[] = [];
+    const withCards = { ...obsidian, Component: class { load(): void {} unload(): void {} }, MarkdownRenderer: { render: async (_app: unknown, markdown: string, el: HTMLElement) => { drawn.push(markdown); el.textContent = markdown; } } };
+    const host = document.body.appendChild(document.createElement('div'));
+    const view = { text: '', tags: [], folder: '' };
+    loadAtm<(o: unknown) => { tokenList: (app: unknown, plugin: unknown, host: HTMLElement, view: object) => void }>('tokenList.js')(withCards).tokenList({ vault }, plugin, host, view);
+    const pin = (): HTMLElement => host.querySelector<HTMLElement>('[aria-label="Place imp on the map"]')!;
+
+    pin().click();
+    await vi.waitFor(() => expect(drawn).toHaveLength(1), { timeout: 4000 });
+    const recipe = Object.values((await plugin.loadData()).recipes).find((one) => one.name === 'imp')!;
+    const path = `atlas-vtt/collections/Default/encounters/Advanced Token Manager/place-${recipe.tokenId}.json`;
+    expect(drawn[0]).toBe(`![[${path}]]`);
+    expect(host.querySelectorAll('.atm-tokens__placecard')).toHaveLength(1);
+    expect(pin().getAttribute('aria-pressed')).toBe('true');
+
+    pin().click();
+    expect(host.querySelector('.atm-tokens__placecard')).toBeNull();
+    expect(vault.files.has(path)).toBe(true);
+  });
+
   const titles = (host: HTMLElement): string[] => [...host.querySelectorAll('.atm-tokens__title')].map((title) => title.textContent!);
   const shown = (host: HTMLElement): string[] => [...host.querySelectorAll('.atm-tokens__row .atm-panel__token > div:last-child > div:first-child')].map((name) => name.textContent!);
 

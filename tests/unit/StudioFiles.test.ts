@@ -154,3 +154,28 @@ describe('Atlas\' ring on tokens already on a map', () => {
     }
   });
 });
+
+describe('the one-token encounter Atlas places a library token from', () => {
+  const placed = { id: 'token-5-abc123', name: 'Goblin Spearman', imagePath: 'atlas-vtt/assets/Goblin_5_abc123.webp', size: 1.5 };
+
+  it('lies below the collection\'s encounters, where Atlas takes a JSON file in as an encounter, under a name no token has', () => {
+    const path = atlas.placePath('QA', placed.id);
+    expect(path).toBe('atlas-vtt/collections/QA/encounters/Advanced Token Manager/place-token-5-abc123.json');
+    expect(path).toMatch(/^atlas-vtt\/collections\/[^/]+\/encounters\/.+\.json$/);
+    expect(path).not.toMatch(/[#|^[\]]/);
+  });
+
+  it('names the token by the id, name and art Atlas asks of a token reference, and its size unless it is medium', () => {
+    const encounter = JSON.parse(atlas.placeEncounter(placed, 1000));
+    expect(encounter).toEqual({ name: 'Goblin Spearman', tags: [], createdAt: 1000, modifiedAt: 1000, tokens: [{ id: placed.id, name: 'Goblin Spearman', imagePath: placed.imagePath, size: 1.5 }] });
+    expect(JSON.parse(atlas.placeEncounter({ ...placed, size: 1 }, 1000)).tokens[0]).not.toHaveProperty('size');
+  });
+
+  it('is kept while it still says the same of the token, also after Atlas added its record to the file, and written again once the token changed', () => {
+    const atAtlas = JSON.stringify({ ...JSON.parse(atlas.placeEncounter(placed, 1000)), atlasRecord: { format: 1, id: 'place-token-5-abc123', type: 'encounter' } });
+    expect(atlas.placesToken(atAtlas, placed)).toBe(true);
+    expect(atlas.placesToken(atAtlas, { ...placed, name: 'Goblin Captain' })).toBe(false);
+    expect(atlas.placesToken(atAtlas, { ...placed, imagePath: 'atlas-vtt/collections/QA/tokens/Goblins/g.webp' })).toBe(false);
+    expect(atlas.placesToken('not json', placed)).toBe(false);
+  });
+});

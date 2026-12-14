@@ -541,6 +541,21 @@ module.exports = (obsidian) => class Store {
     return file && file.stat && typeof file.stat.size === 'number' ? file.stat.size : 0;
   }
 
+  /**
+   * Writes the one-token encounter Atlas places a token from (`atlasFiles.js` `placePath`), where
+   * the token is filed now. Answers its path, and whether it was written just now: Atlas needs a
+   * moment to take a new file in. The file stays, so that the next time needs no wait.
+   */
+  async placeFile(recipe) {
+    const at = { ...recipe, ...(await this.placeOf(recipe)) };
+    const token = { id: recipe.tokenId, name: at.name, imagePath: at.imagePath, size: at.size };
+    const path = atlas.placePath(at.collection, recipe.tokenId);
+    const adapter = this.app.vault.adapter;
+    if ((await adapter.exists(path)) && atlas.placesToken(await adapter.read(path), token)) return { path, fresh: false };
+    await this.write(path, atlas.placeEncounter(token, Date.now()));
+    return { path, fresh: true };
+  }
+
   /** Forgets a token's recipe. The token stays in Atlas; it can no longer be edited here. */
   async forget(id) {
     const { [id]: _gone, ...rest } = this.recipes;
