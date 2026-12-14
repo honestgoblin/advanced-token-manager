@@ -352,7 +352,12 @@ module.exports = (obsidian) => {
   async function openPack(app, store, data) {
     const read = readAny(data);
     if (read.error) { new Notice(`ATM: ${read.error}`); return; }
-    await new PackImport(app, store, { ...read.pack, tokens: read.pack.tokens || [] }, read.left).open();
+    await showPack(app, store, read);
+  }
+
+  /** Opens the review of a pack that `readAny` read without an error. */
+  function showPack(app, store, read) {
+    return new PackImport(app, store, { ...read.pack, tokens: read.pack.tokens || [] }, read.left).open();
   }
 
   /** Asks for a pack file from the computer. */
@@ -370,5 +375,5 @@ module.exports = (obsidian) => {
   /** A file that may be a pack: one named as a pack, or any zip, which says what it is when it is opened. */
   const mayBePack = (name) => isPack(name) || String(name).toLowerCase().endsWith('.zip');
 
-  return { PackExport, PackImport, openPack, choosePack, isPack, mayBePack };
+  return { PackExport, PackImport, readAny, openPack, showPack, choosePack, isPack, mayBePack };
 };

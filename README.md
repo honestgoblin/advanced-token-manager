@@ -42,7 +42,7 @@ Click the ribbon icon, or run **New token in the studio** from the command palet
 
 - **Make one.** "Export a pack…" in the side panel. Choose tokens, frames and backdrops by hand, by search, or by switching on a tag and pressing "Choose all shown". Give the pack a name, your name and a licence, and save the zip.
 - **What a token brings.** The finished token, the picture it was made from, its studio settings, and the frame and backdrop it uses. That is what lets others change it, and it means the original art is in the pack.
-- **Add one.** "Import a pack…", or drop the zip on the side panel. ATM shows what the pack holds, who made it and under which licence before anything is added. Tokens go into the Atlas collection you choose; what you already have from that pack is left out.
+- **Add one.** "Import a pack…", or drop the zip on the side panel. "Import from a link…" downloads a pack from a pasted Dropbox or Google Drive share link, or from the address of the file. ATM shows what the pack holds, who made it and under which licence before anything is added. Tokens go into the Atlas collection you choose; what you already have from that pack is left out.
 - **By hand.** A pack is an ordinary zip: `atmpack.json` beside `frames/`, `backdrops/` and `tokens/`. Open one ATM made to see the form.
 
 ## Where your files are

@@ -60,6 +60,7 @@ module.exports = (obsidian, parts) => {
       if (this.tab !== 'tokens') share.createEl('button', { text: 'Bulk Import…', attr: { type: 'button', title: `Add every picture of a folder on your computer to your ${this.tab === 'backdrop' ? 'backdrops' : 'frames'} in one go.` } }).addEventListener('click', () => this.plugin.addFolder(share, this.tab));
       share.createEl('button', { text: 'Export a pack…', attr: { type: 'button' } }).addEventListener('click', () => new parts.PackExport(this.app, this.plugin.store).open());
       share.createEl('button', { text: 'Import a pack…', attr: { type: 'button' } }).addEventListener('click', () => parts.choosePack(this.app, this.plugin.store, share));
+      share.createEl('button', { text: 'Import from a link…', attr: { type: 'button', title: 'Paste a Dropbox or Google Drive share link, or the address of a pack file, and ATM downloads the pack.' } }).addEventListener('click', () => new parts.PackLink(this.app, this.plugin.store).open());
     }
   };
 };

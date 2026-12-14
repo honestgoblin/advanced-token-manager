@@ -688,6 +688,20 @@
   opacity: 0.45;
 }
 
+.atm-pack-link__url {
+  width: 100%;
+}
+
+.atm-pack-link__said {
+  min-height: 1.5em;
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.atm-pack-link__said.is-wrong {
+  color: var(--text-error);
+}
+
 .atm-panel__new + .atm-panel__new {
   margin-top: var(--size-2-2);
 }
