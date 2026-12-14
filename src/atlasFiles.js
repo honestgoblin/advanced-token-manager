@@ -14,6 +14,12 @@ const RECORD_FORMAT = 1;
 const INVALID_NAME = /[\\/:*?"<>|#^[\]]/;
 /** What a studio token's record states itself; every other field of a record Atlas wrote is kept. */
 const OWN_FIELDS = ['name', 'tags', 'imagePath', 'showRing', 'size', 'playerCharacter'];
+/**
+ * A token's statblock: the path of a note in the vault, which Atlas reads when the token is placed
+ * on a map. Atlas writes it too, when the user links a statblock there, so it is the studio's only
+ * when the studio states one (`linkStated`).
+ */
+const LINK_FIELD = 'statblockPath';
 
 function newTokenId(now, random) {
   return `token-${now}-${random.toString(36).slice(2, 8).padEnd(6, '0')}`;
@@ -146,9 +152,15 @@ function toggleTag(tags, name) {
   return list.some((tag) => isTag(tag, name)) ? list.filter((tag) => !isTag(tag, name)) : [...list, name];
 }
 
+/** Whether a token states its statblock link: a note's path, or "" for no statblock. A token that states none leaves the link as Atlas has it. */
+function linkStated(token) {
+  return typeof token.statblockPath === 'string';
+}
+
 /**
  * The record of a token the studio made: a whole picture without Atlas' ring. `size` is Atlas' size
- * multiplier and is left out at 1, its default; `playerCharacter` is only ever stored as true.
+ * multiplier and is left out at 1, its default; `playerCharacter` is only ever stored as true, and
+ * `statblockPath` only where the token links a statblock.
  */
 function tokenRecord(token, now) {
   const record = {
@@ -165,6 +177,7 @@ function tokenRecord(token, now) {
   };
   if (typeof token.size === 'number' && Number.isFinite(token.size) && token.size > 0 && token.size !== 1) record.size = token.size;
   if (token.playerCharacter === true) record.playerCharacter = true;
+  if (linkStated(token) && token.statblockPath !== '') record[LINK_FIELD] = token.statblockPath;
   return record;
 }
 
@@ -185,13 +198,16 @@ function parse(text) {
 
 /**
  * A token's record after the studio changed the token: what the studio states replaces the old value,
- * what Atlas added since (a statblock link, say) stays. The thumbnail goes, so that Atlas draws a new one.
- * The collection is the one the studio states: the caller moves the record's file there.
+ * what Atlas added since stays. So does a statblock link, made here or in Atlas, unless the token states
+ * its link (`linkStated`): then that one holds, and "" takes the link off. The thumbnail goes, so
+ * that Atlas draws a new one. The collection is the one the studio states: the caller moves the
+ * record's file there.
  */
 function editedRecord(existing, token, now) {
   const fresh = tokenRecord({ ...token, createdAt: existing.createdAt }, now);
   const kept = { ...existing };
   for (const field of [...OWN_FIELDS, 'thumbnailPath']) delete kept[field];
+  if (linkStated(token)) delete kept[LINK_FIELD];
   return { ...kept, ...fresh };
 }
 

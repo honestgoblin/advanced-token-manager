@@ -13,6 +13,7 @@ const rings = require('./mapRings.js');
 const convert = require('./convertArt.js');
 const { isAnimated } = require('./animated.js');
 const BUILT_IN = require('./builtInFrames.js');
+const statblocks = require('./statblockNotes.js');
 
 const ROOT = 'ATM';
 const FOLDERS = { frame: `${ROOT}/frames`, backdrop: `${ROOT}/backdrops`, source: `${ROOT}/sources`, original: `${ROOT}/originals` };
@@ -229,13 +230,47 @@ module.exports = (obsidian) => class Store {
     await this.save();
   }
 
-  /** Where a token is filed now, read from Atlas' files: the user may have moved it in Atlas since. */
+  /**
+   * Where a token is filed now and the statblock it links, read from Atlas' files: the user may have
+   * moved it, or linked or unlinked a statblock, in Atlas since. `statblock` is "" for a token that links none.
+   */
   async placeOf(recipe) {
     const found = recipe.tokenId ? await this.recordOf(recipe.tokenId, recipe.collection) : null;
     if (!found || !found.record) return {};
     const imagePath = typeof found.record.imagePath === 'string' && found.record.imagePath !== '' ? found.record.imagePath : recipe.imagePath;
     const inAtlas = atlas.folderOfArt(imagePath);
-    return { collection: found.collection, imagePath, folder: inAtlas === '' && imagePath === recipe.imagePath ? recipe.folder : inAtlas };
+    return { collection: found.collection, imagePath, folder: inAtlas === '' && imagePath === recipe.imagePath ? recipe.folder : inAtlas, statblock: statblocks.linkOf(found.record.statblockPath) };
+  }
+
+  /**
+   * The vault's statblocks, as Atlas knows one (`statblockNotes.js`): the notes a token can link, by
+   * name. A note's properties come from Obsidian's cache; its text is read only where the cache
+   * shows a code block that may be a statblock's.
+   */
+  async statblocks() {
+    const { vault, metadataCache } = this.app;
+    const found = [];
+    for (const file of vault.getMarkdownFiles()) {
+      const cache = metadataCache.getFileCache(file);
+      const frontmatter = cache ? cache.frontmatter : undefined;
+      let is = statblocks.marksStatblock(frontmatter);
+      if (!is && (!cache || (cache.sections || []).some((section) => section.type === 'code'))) {
+        try {
+          is = statblocks.hasStatblockFence(await vault.cachedRead(file));
+        } catch (error) {
+          console.error(`[ATM] Could not read ${file.path}`, error);
+        }
+      }
+      if (is) found.push(statblocks.statblockEntry(file.path, frontmatter));
+    }
+    return statblocks.byName(found);
+  }
+
+  /** The statblock a path names, for showing a token's link: `missing` when the vault holds no such note. */
+  statblockAt(path) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    const cache = file instanceof obsidian.TFile ? this.app.metadataCache.getFileCache(file) : null;
+    return { ...statblocks.statblockEntry(path, cache ? cache.frontmatter : undefined), missing: !(file instanceof obsidian.TFile) };
   }
 
   /**
@@ -309,7 +344,8 @@ module.exports = (obsidian) => class Store {
    * show the new picture: the file is written over, and where the picture's kind changed (a PNG that
    * is now a WebP) it is first renamed through the vault, which Atlas follows on every map. A token
    * whose recipe names another collection or folder than the one its files lie in is moved there.
-   * Answers the recipe as kept.
+   * A recipe that states `statblock`, a note's path or "" for none, sets the token's statblock link;
+   * one that states none leaves the link as Atlas has it. Answers the recipe as kept.
    */
   async saveToken(recipe, data, extension) {
     const now = Date.now();
@@ -330,11 +366,15 @@ module.exports = (obsidian) => class Store {
     // Spelled as the collection registers them, or Atlas would not count the token under its tags
     const tags = atlas.matchTags(recipe.tags, await this.tokenTags(recipe.collection));
     const token = { id, name: recipe.name, tags, collection: recipe.collection, imagePath, size: recipe.size, playerCharacter: recipe.playerCharacter, createdAt: recipe.createdAt };
+    if (typeof recipe.statblock === 'string') token.statblockPath = statblocks.linkOf(recipe.statblock);
     const record = found && found.record ? atlas.editedRecord(found.record, token, now) : atlas.tokenRecord(token, now);
     const path = atlas.recordPath(recipe.collection, id);
     if (found) await this.moveFile(found.path, path);
     await this.write(path, atlas.serialize(record));
     const kept = { ...recipe, tags, folder, tokenId: id, imagePath, collection: record.collection, createdAt: record.createdAt, usedAt: now };
+    // The recipe names the link the record carries now, stated here or kept from Atlas
+    if (statblocks.linkOf(record.statblockPath) !== '') kept.statblock = record.statblockPath;
+    else delete kept.statblock;
     this.recipes = { ...this.recipes, [id]: kept };
     this.folders = tokens.withFolder(this.folders, kept.folder);
     this.lastCollection = record.collection;

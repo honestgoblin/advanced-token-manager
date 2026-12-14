@@ -62,6 +62,20 @@ function steps(obsidian, parts, studio) {
     onChooseItem(file) { take(() => studio.takePath(file.path)); }
   }
 
+  /** The vault's statblocks to choose one from, by name; the folder tells two of a name apart. */
+  class StatblockPicker extends FuzzySuggestModal {
+    constructor(app, entries, choose) {
+      super(app);
+      this.entries = entries;
+      this.choose = choose;
+      if (this.setPlaceholder) this.setPlaceholder('Search the vault\'s statblocks by name or folder');
+    }
+
+    getItems() { return this.entries; }
+    getItemText(entry) { return entry.folder === '' ? entry.name : `${entry.name} (${entry.folder})`; }
+    onChooseItem(entry) { this.choose(entry); }
+  }
+
   /** Reads a newly chosen picture and draws the step again; a file that is no picture is said so. */
   async function take(read) {
     try {
@@ -251,6 +265,35 @@ function steps(obsidian, parts, studio) {
     show();
   }
 
+  /**
+   * The statblock the token links in Atlas: a note of the vault, written into the token's record.
+   * Atlas reads it when the token is placed, so the tokens already on maps keep what they have.
+   */
+  function statblock(host) {
+    const path = studio.recipe.statblock || '';
+    const linked = path === '' ? null : studio.store.statblockAt(path);
+    const about = !linked ? 'Optional. The statblock note Atlas gives this token when you place it on a map.'
+      : linked.missing ? `Linked to "${path}", which is not in the vault. Choose another statblock, or remove the link.`
+        : `Linked to "${linked.name}" (${path}).`;
+    const row = new Setting(host).setName('Statblock').setDesc(about);
+    row.addButton((button) => button.setButtonText(linked ? 'Change' : 'Choose statblock').onClick(async () => {
+      let entries = [];
+      try {
+        entries = await studio.store.statblocks();
+      } catch (error) {
+        console.error('[ATM] Could not list the statblocks', error);
+      }
+      if (entries.length === 0) { new Notice('ATM: this vault has no statblock notes yet. Make one in Atlas or with Fantasy Statblocks, then link it here.'); return; }
+      new StatblockPicker(studio.app, entries, (entry) => { studio.recipe.statblock = entry.path; studio.go(studio.step); }).open();
+    }));
+    if (linked) row.addButton((button) => button.setButtonText('Remove link').onClick(() => { studio.recipe.statblock = ''; studio.go(studio.step); }));
+    if (studio.editing && path !== studio.linked) {
+      const words = path === '' ? 'Tokens of it already on maps keep the statblock they have. To take it off those too, use "Unlink statblock" on the token in Atlas\' asset manager instead.'
+        : 'This holds for the tokens you place from now on. Tokens of it already on maps keep the statblock they have, and the statblock\'s own picture stays as it is: for those, use "Link statblock…" on the token in Atlas\' asset manager instead.';
+      host.createEl('p', { text: words, cls: 'atm-studio__hint atm-studio__statblock' });
+    }
+  }
+
   function finish(host) {
     heading(host, 'Finish', studio.editing ? 'Saving draws the token again; tokens of it already on maps show the new picture.' : 'The token goes into Atlas\' asset manager, in the collection you choose.');
     if (studio.adopting && studio.start.token.ring) host.createEl('p', { text: 'Atlas draws its own ring around this token now. Saving switches that ring off, here and on closed maps: the token\'s picture is all that shows from then on.', cls: 'atm-studio__hint' });
@@ -284,6 +327,7 @@ function steps(obsidian, parts, studio) {
       new Setting(host).setName('New folder\'s name').setDesc('A "/" makes a folder inside another: Monsters/Goblins.').addText((text) => text.setValue(recipe.folder).onChange((value) => { studio.recipe.folder = folderOf(value); }));
     }
     new Setting(host).setName('Make player character').setDesc('Puts the token on the Players tab of Atlas\' asset manager.').addToggle((toggle) => toggle.setValue(recipe.playerCharacter).onChange((on) => { studio.recipe.playerCharacter = on; }));
+    statblock(host);
     templateOptions(host);
   }
 

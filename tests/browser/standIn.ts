@@ -76,6 +76,27 @@ export class Vault {
 
   on(): object { return {}; }
   getFiles(): TFile[] { return [...this.files.keys()].map((path) => new TFile(path)); }
+  getMarkdownFiles(): TFile[] { return this.getFiles().filter((file) => file.path.endsWith('.md')); }
+  async cachedRead(file: TFile): Promise<string> { return String(this.files.get(file.path)); }
+  /**
+   * What Obsidian's metadata cache holds of a note, as far as the plugin reads it: the properties
+   * between the note's first `---` lines, one `key: value` a line, and whether it has a code block.
+   */
+  cacheOf(file: TFile): { frontmatter?: Record<string, unknown>; sections: Array<{ type: string }> } | null {
+    const text = this.files.get(file.path);
+    if (typeof text !== 'string') return null;
+    const sections = /^(```|~~~)/m.test(text) ? [{ type: 'code' }] : [];
+    const head = /^---\n([\s\S]*?)\n---(\n|$)/.exec(text);
+    if (!head) return { sections };
+    const frontmatter: Record<string, unknown> = {};
+    for (const line of head[1]!.split('\n')) {
+      const at = line.indexOf(':');
+      if (at < 1) continue;
+      const value = line.slice(at + 1).trim();
+      frontmatter[line.slice(0, at).trim()] = value === 'true' ? true : value === 'false' ? false : value.replace(/^"(.*)"$/, '$1');
+    }
+    return { frontmatter, sections };
+  }
   async createFolder(path: string): Promise<void> { this.folders.add(path); }
   async create(path: string, data: string): Promise<void> { if (this.files.has(path)) throw new Error(`Exists: ${path}`); this.put(path, data); }
   async createBinary(path: string, data: ArrayBuffer): Promise<void> { if (this.files.has(path)) throw new Error(`Exists: ${path}`); this.put(path, data); }
@@ -216,7 +237,21 @@ export function standInObsidian(): { obsidian: Record<string, unknown>; notices:
     }
   }
 
-  class FuzzySuggestModal extends Modal {}
+  /** Obsidian's list to choose from, with every item a button a test can click. */
+  class FuzzySuggestModal extends Modal {
+    placeholder = '';
+    getItems(): unknown[] { return []; }
+    getItemText(_item: unknown): string { return ''; }
+    onChooseItem(_item: unknown): void {}
+    setPlaceholder(text: string): void { this.placeholder = text; }
+    onOpen(): void {
+      this.modalEl.classList.add('suggest-modal');
+      for (const item of this.getItems()) {
+        make(this.contentEl, 'button', { cls: 'suggestion-item', text: this.getItemText(item), attr: { type: 'button' } })
+          .addEventListener('click', () => { this.close(); this.onChooseItem(item); });
+      }
+    }
+  }
   class ItemView { contentEl = document.createElement('div'); constructor(public leaf: unknown) {} }
   class Notice { constructor(text: string) { notices.push(text); } }
   class Menu { addItem(): this { return this; } showAtMouseEvent(): void {} }
@@ -241,7 +276,7 @@ export async function standInPlugin(vault: Vault, carried = false): Promise<Reco
   /** The files a test has open in a tab, as the views of Obsidian that show a file name them. */
   const openFiles: string[] = [];
   return {
-    app: { vault, fileManager: { trashFile: async (file: TFile) => { vault.files.delete(file.path); } }, workspace: {
+    app: { vault, metadataCache: { getFileCache: (file: TFile) => vault.cacheOf(file) }, fileManager: { trashFile: async (file: TFile) => { vault.files.delete(file.path); } }, workspace: {
       on: () => ({}),
       getLeavesOfType: () => [],
       iterateAllLeaves: (each: (leaf: { view: { file: { path: string } } }) => void) => { for (const path of openFiles) each({ view: { file: { path } } }); },

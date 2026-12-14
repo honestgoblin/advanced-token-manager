@@ -14,6 +14,7 @@ const convert = require('./convertArt.js');
 const brush = require('./brushMask.js');
 const { isAnimated } = require('./animated.js');
 const { lookOf } = require('./templateModel.js');
+const { linkOf } = require('./statblockNotes.js');
 
 /** The source picture is worked on at no more than this width: wider gains nothing in a token. */
 const WORK_SIDE = 2048;
@@ -48,6 +49,10 @@ module.exports = (obsidian, parts) => {
       this.adopting = this.start.token ? (this.start.art === 'replace' ? 'replace' : 'keep') : null;
       this.recipe = this.start.token ? recipeFromRecord(this.start.token.record, this.start.token.collection) : this.start.recipe ? readRecipe(this.start.recipe) : newRecipe();
       this.editing = Boolean(this.recipe.tokenId);
+      // The statblock the token links: a note's path, "" for none. `linked` is the link Atlas' record
+      // carried when the studio opened; only a link the user changed here is written on a save.
+      this.recipe.statblock = linkOf(this.recipe.statblock);
+      this.linked = '';
       // A new token starts with the template the last one used
       if (!this.editing && !this.start.recipe) this.recipe = { ...this.recipe, ...this.templateLook(store.lastTemplate) };
       /** The source picture as chosen: its bytes and kind, and whether it still has to be copied into the vault. */
@@ -112,7 +117,10 @@ module.exports = (obsidian, parts) => {
         if (this.recipe.collection === '') this.recipe.collection = this.collections.includes(this.store.lastCollection) ? this.store.lastCollection : this.collections[0] || 'Default';
         if (this.editing) {
           // The token may have been moved in Atlas since: its collection and folder are read from Atlas' files
-          Object.assign(this.recipe, await this.store.placeOf(this.recipe));
+          const place = await this.store.placeOf(this.recipe);
+          Object.assign(this.recipe, place);
+          // So may its statblock have been linked or unlinked there: Atlas' record says which it has now
+          if (typeof place.statblock === 'string') this.linked = place.statblock;
         }
         if (this.adopting === 'keep') await this.takeBytes(await this.store.bytes(this.recipe.imagePath), this.recipe.imagePath.slice(this.recipe.imagePath.lastIndexOf('/') + 1), true);
         else if (this.adopting) this.art = null;
@@ -181,7 +189,7 @@ module.exports = (obsidian, parts) => {
       if (isNew) {
         // A token that exists stays that token with another picture: its id and its art's file are kept
         const kept = {};
-        for (const key of ['name', 'tags', 'size', 'playerCharacter', 'collection', 'folder', 'tokenId', 'imagePath', 'createdAt', 'adopted']) if (key in this.recipe) kept[key] = this.recipe[key];
+        for (const key of ['name', 'tags', 'size', 'playerCharacter', 'collection', 'folder', 'tokenId', 'imagePath', 'createdAt', 'adopted', 'statblock']) if (key in this.recipe) kept[key] = this.recipe[key];
         // The template is chosen beside the picture, and holds for the next picture too
         this.recipe = { ...newRecipe(), ...kept, ...this.templateLook(this.recipe.template) };
         if (this.recipe.name === '') this.recipe.name = name.replace(/\.[^.]+$/, '').replace(/_\d{10,}_[a-z0-9]{1,8}$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -407,7 +415,10 @@ module.exports = (obsidian, parts) => {
       const name = this.recipe.name.trim();
       const { data, extension } = await this.finished();
       const source = this.source.isNew ? await this.store.keepSource(name, this.source.bytes, this.source.extension) : this.recipe.source;
-      return this.store.saveToken({ ...this.recipe, name, source }, data, extension);
+      const recipe = { ...this.recipe, name, source };
+      // A link left as it was is not stated: Atlas may have changed it while the studio was open, and that holds
+      if (linkOf(recipe.statblock) === this.linked) delete recipe.statblock;
+      return this.store.saveToken(recipe, data, extension);
     }
 
     /**
