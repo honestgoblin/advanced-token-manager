@@ -604,6 +604,27 @@
   color: var(--text-muted);
 }
 
+.atm-tokens__more.is-on {
+  color: var(--interactive-accent);
+}
+
+.atm-tokens__place {
+  padding: 0 var(--size-4-2) var(--size-4-2);
+}
+
+.atm-tokens__placecard > p {
+  margin: 0;
+}
+
+/*
+ * Atlas shows its card's button only while the pointer is over the card. Here the button is what
+ * the card is for, so it always shows. The rule names nothing of Atlas': where it stops matching,
+ * the button is back to showing under the pointer.
+ */
+.atm-tokens__placecard button {
+  opacity: 1 !important;
+}
+
 .atm-tokens__folder {
   justify-content: space-between;
 }
@@ -665,6 +686,20 @@
 
 .atm-pack .atm-tile.is-there {
   opacity: 0.45;
+}
+
+.atm-pack-link__url {
+  width: 100%;
+}
+
+.atm-pack-link__said {
+  min-height: 1.5em;
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.atm-pack-link__said.is-wrong {
+  color: var(--text-error);
 }
 
 .atm-panel__new + .atm-panel__new {

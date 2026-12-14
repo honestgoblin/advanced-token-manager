@@ -10,11 +10,13 @@ const library = require('./libraryModel.js');
 
 const NEW_ONE = '\u0000new';
 const MOVING = /\.(webm|mp4)$/i;
+/** How long Atlas is given to take in an encounter file written just now, before its card is drawn. */
+const TAKE_IN_MS = 1500;
 /** The picker draws no more rows than this at once; a search narrows the rest. */
 const SHOWN_AT_ONCE = 150;
 
 module.exports = (obsidian) => {
-  const { Modal, Menu, Notice, Setting } = obsidian;
+  const { Modal, Menu, Notice, Setting, Component, MarkdownRenderer, setIcon } = obsidian;
 
   /** Asks for a folder's name; `inside` is the folder it is made in. */
   class FolderDialog extends Modal {
@@ -187,6 +189,29 @@ module.exports = (obsidian) => {
 
     const open = (folder) => { view.folder = folder; draw(); };
 
+    /**
+     * Atlas' own card of the token's one-token encounter, under the token's row: its "Place on map"
+     * puts the token in the user's hand, to set down on the open map. Atlas draws the card and
+     * places the token; ATM only writes the file and embeds it, as a note would.
+     */
+    function placeCard(list, recipe) {
+      const box = list.createDiv({ cls: 'atm-tokens__place' });
+      const note = box.createEl('p', { text: 'Getting the token ready for Atlas…', cls: 'atm-studio__hint' });
+      const card = box.createDiv({ cls: 'atm-tokens__placecard' });
+      const mine = new Component();
+      mine.load();
+      view.card = mine;
+      store.placeFile(recipe).then(async ({ path, fresh }) => {
+        if (fresh) await new Promise((done) => window.setTimeout(done, TAKE_IN_MS));
+        if (view.card !== mine) return;
+        await MarkdownRenderer.render(app, `![[${path}]]`, card, '', mine);
+        note.setText('Click "Place on map", then click the open map.');
+      }).catch((error) => {
+        console.error('[ATM] Could not prepare a token to place', error);
+        if (view.card === mine) note.setText('This token could not be made ready to place. See the console.');
+      });
+    }
+
     function row(list, recipe, where) {
       const item = list.createDiv({ cls: 'atm-tokens__row' });
       const edit = item.createEl('button', { cls: 'atm-panel__token', attr: { type: 'button', 'aria-label': `Edit ${recipe.name}` } });
@@ -198,13 +223,22 @@ module.exports = (obsidian) => {
       words.createDiv({ text: where(recipe), cls: 'atm-studio__state' });
       edit.addEventListener('click', async () => { await store.touch(recipe.tokenId); plugin.openStudio({ recipe: store.recipes[recipe.tokenId] }); });
       const organise = () => new TokenDialog(app, plugin, recipe).open();
+      const placing = view.placing === recipe.tokenId;
+      const togglePlace = () => { view.placing = placing ? null : recipe.tokenId; draw(); };
+      const place = item.createEl('button', { cls: `atm-tokens__more${placing ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(placing), 'aria-label': `Place ${recipe.name} on the map` } });
+      if (setIcon) setIcon(place, 'map-pin');
+      else place.setText('⌖');
+      place.addEventListener('click', togglePlace);
       item.createEl('button', { text: '…', cls: 'atm-tokens__more', attr: { type: 'button', 'aria-label': `Folder and collection of ${recipe.name}` } }).addEventListener('click', organise);
       item.addEventListener('contextmenu', (event) => {
         const menu = new Menu();
         menu.addItem((entry) => entry.setTitle('Edit in the studio').setIcon('pencil').onClick(() => edit.click()));
+        menu.addItem((entry) => entry.setTitle('Place on the map').setIcon('map-pin').onClick(togglePlace));
         menu.addItem((entry) => entry.setTitle('Folder and collection…').setIcon('folder').onClick(organise));
         menu.showAtMouseEvent(event);
       });
+      // A token listed twice, under "Recent" and in its folder, shows its card once
+      if (placing && !view.card) placeCard(list, recipe);
     }
 
     function rows(title, list, where, empty) {
@@ -299,6 +333,8 @@ module.exports = (obsidian) => {
     }
 
     function draw() {
+      if (view.card) view.card.unload();
+      view.card = null;
       drawFilter();
       body.empty();
       const searching = view.text.trim() !== '' || view.tags.length > 0;

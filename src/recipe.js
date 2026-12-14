@@ -11,6 +11,7 @@ const { colorOf } = require('./libraryModel.js');
 const { folderOf } = require('./tokenModel.js');
 const { folderOfArt, tagsOf } = require('./atlasFiles.js');
 const { readStrokes } = require('./brushMask.js');
+const { linkOf } = require('./statblockNotes.js');
 
 /** The stage's width. Art can show over the frame up to half a disc past the disc on every side. */
 const STAGE = 2;
@@ -73,6 +74,8 @@ function readRecipe(value) {
   for (const key of ['tokenId', 'imagePath']) if (typeof value[key] === 'string' && value[key] !== '') recipe[key] = value[key];
   for (const key of ['createdAt', 'usedAt']) if (typeof value[key] === 'number') recipe[key] = value[key];
   if (value.adopted === true) recipe.adopted = true;
+  // The statblock note the token links in Atlas, as it was when the token was last saved here: Atlas' record is what counts
+  if (linkOf(value.statblock) !== '') recipe.statblock = value.statblock;
   // A token that came in a pack names the pack and its maker
   if (typeof value.pack === 'string' && value.pack !== '') Object.assign(recipe, { pack: value.pack, credit: typeof value.credit === 'string' ? value.credit : '' });
   return recipe;
@@ -98,6 +101,7 @@ function recipeFromRecord(record, collection) {
     adopted: true,
   };
   if (typeof record.createdAt === 'number') recipe.createdAt = record.createdAt;
+  if (linkOf(record.statblockPath) !== '') recipe.statblock = record.statblockPath;
   return recipe;
 }
 

@@ -9,6 +9,7 @@ const makeStudio = require('./studio.js');
 const makePanel = require('./panel.js');
 const makeTokens = require('./tokenList.js');
 const makePacks = require('./packs.js');
+const makePackLink = require('./packLinkWindow.js');
 const makeIntake = require('./folderIntake.js');
 const makeTokenIntake = require('./tokenIntake.js');
 const makeConvert = require('./convertWindow.js');
@@ -22,6 +23,7 @@ const ICON = 'circle-user-round';
 
 module.exports = async function install(plugin, obsidian, CutoutEditor) {
   const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), ...makeIntake(obsidian), ...makeConvert(obsidian), ...makeMask(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
+  Object.assign(parts, makePackLink(obsidian, parts));
   const Store = makeStore(obsidian);
   const Studio = makeStudio(obsidian, parts);
   const Panel = makePanel(obsidian, parts);
@@ -71,6 +73,7 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   plugin.addCommand({ id: 'bulk-import', name: 'Bulk import frames or backdrops from a folder', callback: () => plugin.addFolder(activeDocument.body, 'frame') });
   plugin.addCommand({ id: 'export-pack', name: 'Export a pack of tokens, frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
   plugin.addCommand({ id: 'import-pack', name: 'Import a pack of tokens, frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });
+  plugin.addCommand({ id: 'import-pack-link', name: 'Import a pack from a link', callback: () => new parts.PackLink(plugin.app, plugin.store).open() });
   plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu, file) => {
     if (!(file instanceof obsidian.TFile)) return;
     if (parts.isPack(file.path)) menu.addItem((item) => item.setTitle('Add this pack to ATM').setIcon(ICON).onClick(async () => parts.openPack(plugin.app, plugin.store, await plugin.app.vault.adapter.readBinary(file.path))));
