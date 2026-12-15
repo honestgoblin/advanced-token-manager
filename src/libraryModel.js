@@ -1,6 +1,6 @@
 /*
  * The user's frames and backdrops as lists: each a picture file with a name, tags the user made up
- * and a star for favourites. No Obsidian and no DOM here.
+ * and a star for favorites. No Obsidian and no DOM here.
  */
 const { clampOpening, HEX } = require('./frameMeasure.js');
 
@@ -14,7 +14,7 @@ function tagsOf(value) {
   return tags;
 }
 
-/** One entry of a library from a stored value; null when it names no picture. A frame also has an opening and may take colour; one from a pack names the pack and its maker. */
+/** One entry of a library from a stored value; null when it names no picture. A frame also has an opening and may take color; one from a pack names the pack and its maker. */
 function readEntry(value, kind) {
   if (!value || typeof value !== 'object' || typeof value.id !== 'string' || value.id === '' || typeof value.file !== 'string' || value.file === '') return null;
   const entry = {
@@ -51,7 +51,7 @@ function allTags(entries) {
 
 /**
  * The entries a search shows: those whose name or a tag holds the text, that carry every chosen tag,
- * and only starred ones where asked. Favourites first, then by name.
+ * and only starred ones where asked. Favorites first, then by name.
  */
 function visible(entries, filter) {
   const text = String((filter && filter.text) || '').trim().toLowerCase();

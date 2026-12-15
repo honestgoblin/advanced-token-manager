@@ -92,8 +92,8 @@ describe('the token studio', () => {
     await plugin.openStudio({ file: await fileOf(figure(), 'goblin_scout.png') });
     goTo('Frame');
     studio().querySelector<HTMLElement>('button[aria-label="Band"]')!.click();
-    control<HTMLInputElement>('Frame colour', 'input[type=checkbox]').click();
-    type(control<HTMLInputElement>('Frame colour', 'input[type=color]'), '#ff0000');
+    control<HTMLInputElement>('Frame color', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Frame color', 'input[type=color]'), '#ff0000');
     goTo('Finish');
     expect(control<HTMLInputElement>('Name', 'input').value).toBe('goblin scout');
     type(control<HTMLInputElement>('Name', 'input'), 'Goblin Scout');
@@ -132,8 +132,8 @@ describe('the token studio', () => {
     const face = band.querySelector('img')!;
     await vi.waitFor(() => expect(face.naturalWidth).toBeGreaterThan(0));
     band.click();
-    control<HTMLInputElement>('Frame colour', 'input[type=checkbox]').click();
-    type(control<HTMLInputElement>('Frame colour', 'input[type=color]'), '#ff0000');
+    control<HTMLInputElement>('Frame color', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Frame color', 'input[type=color]'), '#ff0000');
     goTo('Finish');
     byText(studio(), '.atm-studio__foot button', 'Create token').click();
     await vi.waitFor(() => expect(notices).toHaveLength(1));
@@ -160,8 +160,8 @@ describe('the token studio', () => {
     await plugin.openStudio({ recipe: made });
     expect(document.querySelector('.atm-studio .modal-title')!.textContent).toBe('Edit token: imp');
     goTo('Background');
-    control<HTMLInputElement>('Colour backdrop', 'input[type=checkbox]').click();
-    type(control<HTMLInputElement>('Colour backdrop', 'input[type=color]'), '#00ff00');
+    control<HTMLInputElement>('Color backdrop', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Color backdrop', 'input[type=color]'), '#00ff00');
     goTo('Finish');
     type(control<HTMLInputElement>('Name', 'input'), 'Imp Lord');
     byText(studio(), '.atm-studio__foot button', 'Save token').click();
@@ -200,7 +200,7 @@ describe('the token studio', () => {
 
   it('offers the brush alone for a picture that is see-through already, and takes nothing off it by itself', async () => {
     const { plugin, notices } = await setUp();
-    // The figure on see-through ground, with a black boot at its foot and a grey shadow beside it
+    // The figure on see-through ground, with a black boot at its foot and a gray shadow beside it
     const picture = figure();
     const c = picture.getContext('2d')!;
     c.fillStyle = '#000000';
@@ -238,7 +238,7 @@ describe('the token studio', () => {
     byText(removal(), 'button', 'Apply').click();
     expect(row().textContent).toContain('The background is removed by brush, with 1 brush stroke');
     const shown = await shownToken();
-    // The shadow is gone; the figure and its black boot, which a colour read from the see-through border would take, stay
+    // The shadow is gone; the figure and its black boot, which a color read from the see-through border would take, stay
     expect(pixel(shown, 0.85, 0.91)[3]).toBe(0);
     expect(pixel(shown, 0.5, 0.9)).toEqual([0, 0, 0, 255]);
     expect(pixel(shown, 0.5, 0.5)[3]).toBe(255);
@@ -486,7 +486,7 @@ describe('the frame library', () => {
     expect(studio().querySelector('.atm-tokens__filterhead')!.textContent).toBe('▾ Filter by tag1 on: brass');
     expect([...studio().querySelectorAll('.atm-tile__name')].map((name) => name.textContent)).toEqual(['brass cogs']);
     studio().querySelector<HTMLElement>('.atm-tokens__filterclear')!.click();
-    studio().querySelector<HTMLElement>('button[aria-label="brass cogs: make a favourite"]')!.click();
+    studio().querySelector<HTMLElement>('button[aria-label="brass cogs: make a favorite"]')!.click();
     await vi.waitFor(async () => expect((await plugin.loadData()).frames.find((frame) => frame.name === 'brass cogs')!.star).toBe(true));
     await vi.waitFor(() => expect(studio().querySelector('.atm-library__grid .atm-tile:nth-child(2) .atm-tile__name')!.textContent).toBe('brass cogs'));
   });
@@ -786,8 +786,8 @@ describe('a token Atlas made', () => {
     input.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(byText(studio(), '.atm-studio__step', 'Finish').hasAttribute('disabled')).toBe(false));
     goTo('Background');
-    control<HTMLInputElement>('Colour backdrop', 'input[type=checkbox]').click();
-    type(control<HTMLInputElement>('Colour backdrop', 'input[type=color]'), '#00ff00');
+    control<HTMLInputElement>('Color backdrop', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Color backdrop', 'input[type=color]'), '#00ff00');
     goTo('Finish');
     expect(control<HTMLInputElement>('Name', 'input').value).toBe('Orc');
     byText(studio(), '.atm-studio__foot button', 'Save token').click();
@@ -883,7 +883,7 @@ describe('a new token that is to go on a map', () => {
 });
 
 describe('converting a collection\'s token art to WebP', () => {
-  /** A picture that a PNG stores badly: every pixel another colour. */
+  /** A picture that a PNG stores badly: every pixel another color. */
   async function noisy(): Promise<ArrayBuffer> {
     const canvas = canvasOf(SIDE, (c) => {
       const pixels = c.createImageData(SIDE, SIDE);
@@ -1181,7 +1181,7 @@ describe('token templates', () => {
     byText(templateWindow(), 'button', action).click();
   }
 
-  it('keep a token\'s frame, frame colour and backdrop under a name, and give them to the next token from the picture step', async () => {
+  it('keep a token\'s frame, frame color and backdrop under a name, and give them to the next token from the picture step', async () => {
     const { plugin, notices } = await setUp();
     await plugin.openStudio({ file: await fileOf(figure(), 'wolf.png') });
     // Without a template there is none to use
@@ -1191,11 +1191,11 @@ describe('token templates', () => {
     expect(button('Update Template').disabled).toBe(true);
     goTo('Frame');
     studio().querySelector<HTMLElement>('button[aria-label="Band"]')!.click();
-    control<HTMLInputElement>('Frame colour', 'input[type=checkbox]').click();
-    type(control<HTMLInputElement>('Frame colour', 'input[type=color]'), '#ff0000');
+    control<HTMLInputElement>('Frame color', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Frame color', 'input[type=color]'), '#ff0000');
     goTo('Background');
-    control<HTMLInputElement>('Colour backdrop', 'input[type=checkbox]').click();
-    type(control<HTMLInputElement>('Colour backdrop', 'input[type=color]'), '#001080');
+    control<HTMLInputElement>('Color backdrop', 'input[type=checkbox]').click();
+    type(control<HTMLInputElement>('Color backdrop', 'input[type=color]'), '#001080');
     goTo('Finish');
     expect(studio().textContent).toContain('Template options');
     button('Save as New Template').click();
@@ -1227,7 +1227,7 @@ describe('token templates', () => {
 
     // Its choices can still be changed, and the change written back into the template
     goTo('Frame');
-    type(control<HTMLInputElement>('Frame colour', 'input[type=color]'), '#00ff00');
+    type(control<HTMLInputElement>('Frame color', 'input[type=color]'), '#00ff00');
     goTo('Finish');
     expect(studio().querySelector('.atm-studio__template')!.textContent).toContain('differ from it now');
     button('Update Template').click();

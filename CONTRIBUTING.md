@@ -26,7 +26,7 @@ Use the Node version in `.nvmrc`.
 - `npm test` runs the unit tests.
 - `npm run test:browser` uses the studio by its buttons and fields in a headless Chromium, on a stand-in for Obsidian. It needs `npx playwright install chromium` once.
 
-Both sets of tests have to pass. A change in behaviour comes with a test that shows it.
+Both sets of tests have to pass. A change in behavior comes with a test that shows it.
 
 The source is plain JavaScript in `src/`. The tests are TypeScript, in `tests/unit` and `tests/browser`.
 
@@ -37,6 +37,6 @@ The source is plain JavaScript in `src/`. The tests are TypeScript, in `tests/un
 - **ATM follows Obsidian's rules.** Obsidian's community directory scans every release, and its findings are public. Read the [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines) and the [developer policies](https://docs.obsidian.md/Community+directory/Developer+policies): among them, `activeDocument` and not `document`, no `innerHTML`, and nothing left running when the plugin unloads.
 - **ATM follows Atlas' rules.** The [brand and extension policy](https://atlas-vtt.dev/legal/brand) says how a community extension names and presents itself.
 
-## Licence
+## License
 
-ATM is free software under the GNU Affero General Public License, version 3. By sending a change you agree that it is published under that licence. See [LICENSE](LICENSE).
+ATM is free software under the GNU Affero General Public License, version 3. By sending a change you agree that it is published under that license. See [LICENSE](LICENSE).

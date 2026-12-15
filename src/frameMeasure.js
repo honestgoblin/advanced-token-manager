@@ -1,6 +1,6 @@
 /*
- * Reads a frame picture: how wide its see-through middle is, and whether it is greyscale and so
- * can take a colour. Pixels are RGBA bytes, row by row. No Obsidian and no DOM here.
+ * Reads a frame picture: how wide its see-through middle is, and whether it is grayscale and so
+ * can take a color. Pixels are RGBA bytes, row by row. No Obsidian and no DOM here.
  */
 const RAYS = 72;
 const SOLID = 128;
@@ -16,7 +16,7 @@ function clampOpening(value) {
 /**
  * The frame's opening as a share of its width: along rays from the middle, how far out the frame's
  * inner edge lies. An ornament that reaches inward on a few rays does not narrow it, and a gap in
- * the frame does not widen it: the middle of the three quarters nearest the centre is taken.
+ * the frame does not widen it: the middle of the three quarters nearest the center is taken.
  * A picture without a see-through middle has no opening to read and gets the default.
  */
 function measureOpening(data, width, height) {
@@ -40,19 +40,19 @@ function measureOpening(data, width, height) {
   return clampOpening(typical / reach);
 }
 
-/** Whether the frame's own pixels are greys: then a colour laid over it shows as that colour. */
+/** Whether the frame's own pixels are grays: then a color laid over it shows as that color. */
 function isGreyscale(data) {
   let seen = 0;
-  let coloured = 0;
+  let colored = 0;
   for (let at = 0; at < data.length; at += 16) {
     if (data[at + 3] < SOLID) continue;
     seen++;
-    if (Math.max(data[at], data[at + 1], data[at + 2]) - Math.min(data[at], data[at + 1], data[at + 2]) > 18) coloured++;
+    if (Math.max(data[at], data[at + 1], data[at + 2]) - Math.min(data[at], data[at + 1], data[at + 2]) > 18) colored++;
   }
-  return seen > 0 && coloured / seen < 0.03;
+  return seen > 0 && colored / seen < 0.03;
 }
 
-/** Lays a colour over a greyscale frame as Atlas tints its ring: each channel multiplied by the colour's. */
+/** Lays a color over a grayscale frame as Atlas tints its ring: each channel multiplied by the color's. */
 function tint(data, color) {
   if (typeof color !== 'string' || !HEX.test(color)) return data;
   const by = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255);

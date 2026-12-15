@@ -73,7 +73,7 @@ module.exports = (obsidian, Studio) => {
       const left = [this.more > 0 ? `The folder holds ${counted(this.more, 'more picture')} than ATM takes in one go (${intake.MOST}): save these, then choose the folder again for the rest.` : '', this.moving > 0 ? `${counted(this.moving, 'moving picture')} (GIF, WebM, MP4) ${this.moving === 1 ? 'is' : 'are'} left out: make ${this.moving === 1 ? 'it' : 'those'} one at a time with "Make a new token".` : ''].filter((note) => note !== '');
       if (left.length > 0) host.createEl('p', { text: left.join(' '), cls: 'atm-pack__lead' });
 
-      new Setting(host).setName('Template').setDesc(this.store.templates.length === 0 ? 'You have no template yet, so each token is its whole picture. Save one from the studio\'s Finish step, under "Template options", to give many tokens a frame and backdrop at once.' : 'The frame, its colour and the backdrop every token gets. A row you edited keeps the look you gave it.').addDropdown((dropdown) => {
+      new Setting(host).setName('Template').setDesc(this.store.templates.length === 0 ? 'You have no template yet, so each token is its whole picture. Save one from the studio\'s Finish step, under "Template options", to give many tokens a frame and backdrop at once.' : 'The frame, its color and the backdrop every token gets. A row you edited keeps the look you gave it.').addDropdown((dropdown) => {
         dropdown.addOption('', 'No template: the whole picture');
         for (const template of this.store.templates) dropdown.addOption(template.id, template.name);
         dropdown.setValue(this.template).onChange((value) => { this.template = value; this.picture(); });

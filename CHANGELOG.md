@@ -4,6 +4,10 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+### Changed
+
+- ATM now spells its words in American English throughout: "Frame color", "Color backdrop", "Favorites", "License", "Center the art again" and so on, in the studio, the side panel, pack windows and the README. Packs keep working as before: a pack made with an earlier version still shows its license.
+
 ## 0.1.7 - 2026-12-13
 
 ### Added
@@ -27,7 +31,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ### Added
 
-- Bulk import of frames and backdrops. "Bulk Import…" on the side panel's Frames and Backdrops tabs (or **Bulk import frames or backdrops from a folder** in the command palette) asks for a folder on your computer and lists its pictures: each with its picture, its file name, a name taken from the file name that you can type over, and tags. Set tags for all of them at once, use the names of the folders inside as tags, untick what you do not want, and send a single picture to the other library. "Add to library" puts them all into your libraries; a frame's opening and whether it takes a colour are measured as for a frame added alone. "Add to library and export as a pack…" does the same and then opens the pack export with those pictures chosen.
+- Bulk import of frames and backdrops. "Bulk Import…" on the side panel's Frames and Backdrops tabs (or **Bulk import frames or backdrops from a folder** in the command palette) asks for a folder on your computer and lists its pictures: each with its picture, its file name, a name taken from the file name that you can type over, and tags. Set tags for all of them at once, use the names of the folders inside as tags, untick what you do not want, and send a single picture to the other library. "Add to library" puts them all into your libraries; a frame's opening and whether it takes a color are measured as for a frame added alone. "Add to library and export as a pack…" does the same and then opens the pack export with those pictures chosen.
 - Make bulk tokens. "Make bulk tokens…" at the top of the side panel (or **Make bulk tokens from a folder of portraits** in the command palette) asks for a folder of character portraits on your computer and one template for all of them, with the collection, folder, size and tags they share. The list shows each picture as the token it becomes, with a name taken from its file name and tags of its own. "Edit" opens a row in the studio to move its art, take off its background, change its frame or give it a cutout; "Done" there brings it back to the list. "Save" saves one row; "Save all and close" saves every ticked one. Each is a token like any made in the studio: open it from the token panel later to change it.
 - Tokens in packs. "Export a pack…" now also lists the tokens you made in the studio, and is on the side panel's Tokens tab too. A token goes into the pack with the picture it was made from, its studio settings and the frame and backdrop it uses, which are added to the pack for you. Whoever adds the pack gets the token named, tagged, sized, framed and in its folder, in the Atlas collection they choose, and can open it in the studio to change it.
 - Choose what goes into a pack by tag: the export window shows your tags as chips. Switch one on and "Choose all shown" takes everything that carries it.
@@ -72,7 +76,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 - The studio's Finish step offers the tags the chosen collection has for tokens in Atlas' asset manager. Switch them on and off, and the token is listed under them in Atlas.
 - A brush in the cutout window. "Plot lines", the corners you pull, is still how a cutout starts and suits a simple area. "Brush" paints the area that shows over the frame, for a detailed one such as hair or a wing: Add paints, Erase takes paint away, with a brush size, Undo and Clear all. A painted cutout opens in Brush again when you change it.
-- Token templates. A template keeps a frame, its colour and a backdrop under a name, such as "Standard Monster" or "Moon Tribe". Save one from the Finish step under "Template options"; switch on "Use template" on the Picture step and choose it, and the token on the right takes that look. The frame, its colour and the backdrop can still be changed in their steps, and the Finish step then offers "Update Template" and "Save as New Template", along with Rename and Delete. A new token starts with the template the last one used.
+- Token templates. A template keeps a frame, its color and a backdrop under a name, such as "Standard Monster" or "Moon Tribe". Save one from the Finish step under "Template options"; switch on "Use template" on the Picture step and choose it, and the token on the right takes that look. The frame, its color and the backdrop can still be changed in their steps, and the Finish step then offers "Update Template" and "Save as New Template", along with Rename and Delete. A new token starts with the template the last one used.
 - A contributing guide, [CONTRIBUTING.md](CONTRIBUTING.md).
 - Two more frames come with ATM: Sunburst, a bevelled band with rays, and Eclipse, a band with a clean inner circle and smoke outside it.
 
@@ -135,6 +139,6 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 ### Added
 
 - The first release: a token studio for Atlas VTT. Frame a picture, remove its background, add a backdrop, draw a cutout, and save the result as a token in Atlas' asset manager.
-- Five neutral frames that take any colour.
+- Five neutral frames that take any color.
 - Frame and backdrop libraries with names, tags and stars, and packs to share them.
 - A side panel that lists your tokens by folder, with a search and the ones used last.

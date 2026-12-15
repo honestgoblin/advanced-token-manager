@@ -48,7 +48,7 @@ describe('a token template', () => {
     'not a template',
   ];
 
-  it('is read back as its name, frame with colour and backdrop, and nothing of one picture', () => {
+  it('is read back as its name, frame with color and backdrop, and nothing of one picture', () => {
     expect(templates.readTemplates(stored)).toEqual([
       { id: 't1', name: 'Moon Tribe', frame: { id: 'builtin:band', color: '#c9a227' }, backdrop: { kind: 'color', color: '#102030' } },
       { id: 't2', name: 'Standard Monster', frame: { id: 'frame-1' }, backdrop: { kind: 'image', id: 'backdrop-1' } },

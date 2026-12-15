@@ -1,6 +1,6 @@
 /*
- * Takes a plain background off a picture: white, one colour, or a smooth gradient. The background is
- * read from the picture's border as a colour that changes evenly across it, and everything that
+ * Takes a plain background off a picture: white, one color, or a smooth gradient. The background is
+ * read from the picture's border as a color that changes evenly across it, and everything that
  * matches it and is reached from the border is made transparent. A figure's own white (an eye, a
  * shield) stays, since the border does not reach it. A busy background is beyond this.
  *
@@ -9,7 +9,7 @@
 const { KEEP, REMOVE } = require('./brushMask.js');
 
 const SAMPLE_STEP = 2;
-/** How far, in colour steps of 0..255 per channel, most of the border may lie from the fitted background to count as plain. */
+/** How far, in color steps of 0..255 per channel, most of the border may lie from the fitted background to count as plain. */
 const PLAIN_SPREAD = 14;
 /** An enclosed patch of background smaller than this share of the picture stays: it is more likely the figure's. */
 const ENCLOSED_SHARE = 0.0008;
@@ -77,7 +77,7 @@ function fitPlane(data, width, height, places) {
 /**
  * The background as the border shows it: per channel `base + acrossX * x + acrossY * y`, x and y as
  * shares of the picture. A figure that is cut off by the border must not bend it, so the fit starts
- * from the border's middle colour and is made again, each time from the border pixels near the last
+ * from the border's middle color and is made again, each time from the border pixels near the last
  * fit only. Where the figure covers most of the border there is no background to read.
  */
 function fitBackground(data, width, height) {
@@ -106,7 +106,7 @@ function distance(data, width, height, fit, x, y) {
 
 /**
  * Whether the picture has a background this can take off: no transparency of its own, and a border
- * that is one colour or an even gradient nearly all the way round.
+ * that is one color or an even gradient nearly all the way round.
  */
 function looksPlain(data, width, height) {
   if (width < 8 || height < 8) return false;
@@ -116,7 +116,7 @@ function looksPlain(data, width, height) {
   if (!fit) return false;
   const near = places.filter(([x, y]) => distance(data, width, height, fit, x, y) <= PLAIN_SPREAD).length;
   if (near / places.length < PLAIN_SHARE) return false;
-  // A background lies along the border in a few long stretches; a pattern that happens to hold its colour does not
+  // A background lies along the border in a few long stretches; a pattern that happens to hold its color does not
   const round = perimeter(width, height, SAMPLE_STEP).map(([x, y]) => distance(data, width, height, fit, x, y) <= PLAIN_SPREAD);
   const changes = round.filter((is, at) => is !== round[(at + 1) % round.length]).length;
   return changes <= Math.max(8, round.length * 0.05);
@@ -125,10 +125,10 @@ function looksPlain(data, width, height) {
 /**
  * The picture without its background, as new pixels. `tolerance` (4 to 80) is how far from the
  * background a pixel may be and still go. Pixels just past it, next to what went, turn half
- * transparent and lose the background's share of their colour, so that no pale rim stays.
+ * transparent and lose the background's share of their color, so that no pale rim stays.
  * With `enclosed`, patches of background the figure closes in (between an arm and the body) go too,
  * where they are larger than a speck; that also takes a larger part of the figure in the
- * background's colour, which is why it is asked for and not assumed.
+ * background's color, which is why it is asked for and not assumed.
  *
  * `mask` is what the user painted over the picture (`brushMask.js`), a byte a pixel, or nothing.
  * What is painted "keep" never goes and is a wall the removal does not cross, which is what stops
@@ -137,7 +137,7 @@ function looksPlain(data, width, height) {
  *
  * With `byHand` no background is read from the border: the brush alone says what goes. That is for
  * a picture with no plain background to read, a see-through one or one with a busy background,
- * where a colour read from the border would take parts of the figure. What is painted "remove"
+ * where a color read from the border would take parts of the figure. What is painted "remove"
  * goes. And once anything is painted "keep", all that is not kept goes: the user paints the figure,
  * or draws round it and has the outline filled, and whatever the background is, it comes off.
  */
