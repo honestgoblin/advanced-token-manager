@@ -1,5 +1,14 @@
 # Advanced Token Manager: rules for work in this repository
 
+## Branches: `develop` collects work, `main` holds releases
+
+- `main` is what users have installed. It moves only when a version is released, and every release tag sits on it. It stays the GitHub default branch.
+- `develop` collects finished features and fixes between releases. Start feature and fix branches from `develop`, and open their pull requests against `develop` (`gh pr create --base develop`). Squashing them is fine.
+- A release is one pull request from `develop` into `main`, holding the version bump and the change log heading, merged with a merge commit and never squashed. Tag the merge commit on `main`.
+- An urgent fix to a released version branches from `main` and merges into `main`. Then merge `main` back into `develop`, as after every release, so nothing lands on one and not the other.
+- Merge into `develop` only work whose tests pass, so a release can be cut from it on any day.
+- Committing, pushing and opening pull requests still wait for the user to ask.
+
 ## ATM must not be fragile
 
 ATM is a companion to Atlas VTT and has to keep working across Atlas releases.
@@ -24,7 +33,7 @@ Every time work on ATM runs into something Atlas' files and official API cannot 
 
 Every time a new feature or a bug fix is made, do both of these as part of the same work, without being asked.
 
-- Add it to [CHANGELOG.md](CHANGELOG.md), in the same change as the code, so that it reaches `main` in the same merge.
+- Add it to [CHANGELOG.md](CHANGELOG.md), in the same change as the code, so that it reaches `develop`, and later `main`, in the same merge as the code.
   - Put it under "Unreleased", below "Added", "Changed", "Fixed" or "Known limits". When a version is released, "Unreleased" becomes that version's heading with its date, and a new empty "Unreleased" goes above it.
   - Write for someone who uses ATM, not for someone who reads its code: what they can do now, or what went wrong before and is right now.
   - A change users cannot notice (tests, refactoring, this file) needs no entry.

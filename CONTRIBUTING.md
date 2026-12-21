@@ -14,7 +14,7 @@ A picture or a pack that shows the problem helps, if you are free to share it.
 
 ## Propose a change
 
-For anything larger than a small fix, open an issue first, so that we can agree on the way before you write it. Then send a pull request against `main`.
+For anything larger than a small fix, open an issue first, so that we can agree on the way before you write it. Then send a pull request against `develop`, where changes wait for the next release; `main` holds only released versions.
 
 Leave the version alone: `manifest.json`, `versions.json` and `package.json` change when a release is made.
 
