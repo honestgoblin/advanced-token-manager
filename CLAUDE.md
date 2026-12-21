@@ -9,6 +9,19 @@
 - Merge into `develop` only work whose tests pass, so a release can be cut from it on any day.
 - Committing, pushing and opening pull requests still wait for the user to ask.
 
+## Experimental work runs beside `develop`, not in it
+
+An experiment is work whose shape or future is not settled yet: it may take longer than a release or two, change course, or be dropped.
+
+- Give each experiment its own branch from `develop`, named `exp/<what-it-tries>` (such as `exp/hex-grid-rings`), in its own worktree. `develop` stays ready to release and never waits for an experiment.
+- Open a draft pull request into `develop` early, so the tests run on every push and a merge cannot happen by accident. Mark it ready only when the work is.
+- Merge `develop` into the experiment branch often, and at least after every release. Merge, never rebase: the branch is pushed, and force-pushing is not allowed.
+- When an experiment runs long but parts of it are finished, merge those parts into `develop` behind a setting named "Experimental: …" that is off by default. The code stays tested with everything else while users who do not turn the setting on see no change. Hidden work needs no change log entry or Discord post yet. When the feature is ready, remove the setting, and that change gets its entry under "New features" or "Enhancements".
+- For people to try an experiment before it is released, publish a pre-release from its branch: set `manifest.json` to a version such as `0.2.0-beta.1`, tag that commit with the same name, and mark the drafted GitHub release as a pre-release, with notes saying what to try and what may break. BRAT installs pre-releases; Obsidian's own updates ignore them, and `main` does not change.
+- An experiment that is given up is closed, not left open: close its pull request with a short note on why, and delete its branch. If Atlas' files or API were what stopped it, add or update an entry in [docs/atlas-requests.md](docs/atlas-requests.md).
+- An experiment that is finished merges into `develop` like any other change, with its category, change log entry and Discord post.
+- Publishing a pre-release, like pushing and opening pull requests, waits for the user to ask.
+
 ## Every change is a new feature, an enhancement or a fix, and that sets the version
 
 Decide the category of each change users can notice, as part of the same work, and say it when the work is reported.
