@@ -4,7 +4,7 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
-### Changed
+### Enhancements
 
 - ATM now spells its words in American English throughout: "Frame color", "Color backdrop", "Favorites", "License", "Center the art again" and so on, in the studio, the side panel, pack windows and the README. Packs keep working as before: a pack made with an earlier version still shows its license.
 

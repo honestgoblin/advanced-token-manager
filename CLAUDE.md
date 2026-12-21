@@ -9,6 +9,23 @@
 - Merge into `develop` only work whose tests pass, so a release can be cut from it on any day.
 - Committing, pushing and opening pull requests still wait for the user to ask.
 
+## Every change is a new feature, an enhancement or a fix, and that sets the version
+
+Decide the category of each change users can notice, as part of the same work, and say it when the work is reported.
+
+- **New feature:** something users could not do at all before, such as a new tool, window, command or kind of import or export.
+- **Enhancement:** an existing feature does more or works better, such as a new option on it, clearer wording, a better layout or more speed.
+- **Fix:** something that went wrong before is right now.
+
+When unsure between a new feature and an enhancement, ask: could a user do this task with ATM before, at all? If yes, it is an enhancement.
+
+The categories decide the next version number, which follows `0.minor.patch`:
+
+- If "Unreleased" holds at least one new feature, the release raises the minor number and sets the patch number to 0: 0.1.7 becomes 0.2.0, then 0.3.0.
+- If it holds only enhancements and fixes, the release raises the patch number: 0.1.7 becomes 0.1.8.
+- Tags and `manifest.json` carry the bare number, with no "v" in front: `0.2.0`. Obsidian and the release workflow need the tag to match the manifest exactly.
+- Moving to 1.0.0 is the user's call alone; never propose it as part of a release.
+
 ## ATM must not be fragile
 
 ATM is a companion to Atlas VTT and has to keep working across Atlas releases.
@@ -34,11 +51,12 @@ Every time work on ATM runs into something Atlas' files and official API cannot 
 Every time a new feature or a bug fix is made, do both of these as part of the same work, without being asked.
 
 - Add it to [CHANGELOG.md](CHANGELOG.md), in the same change as the code, so that it reaches `develop`, and later `main`, in the same merge as the code.
-  - Put it under "Unreleased", below "Added", "Changed", "Fixed" or "Known limits". When a version is released, "Unreleased" becomes that version's heading with its date, and a new empty "Unreleased" goes above it.
+  - Put it under "Unreleased", below the heading of its category: "New features", "Enhancements" or "Fixes". A limit users will meet goes under "Known limits". Versions up to 0.1.7 used "Added", "Changed" and "Fixed"; leave those as they are. When a version is released, "Unreleased" becomes that version's heading with its date, and a new empty "Unreleased" goes above it.
   - Write for someone who uses ATM, not for someone who reads its code: what they can do now, or what went wrong before and is right now.
   - A change users cannot notice (tests, refactoring, this file) needs no entry.
 - Prepare a message for the ATM plugin thread on Atlas VTT's Discord and show it in the reply, in a code block ready to paste.
   - Say what is new or fixed in plain words, name any limit a user will meet and the manual step around it, and link the change log.
+  - Lead each point with its category, such as "New feature:", "Enhancement:" or "Fix:".
   - Say whether the change is released. Before a release it is "coming in the next release"; after one, name the version.
   - Use Discord's own formatting: bold for the lead of each point, and a link in angle brackets so it draws no preview.
   - The message is prepared, not sent. Nothing is posted to Discord without the user asking for it.
