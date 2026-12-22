@@ -333,6 +333,13 @@ module.exports = (obsidian) => class Store {
     await this.save();
   }
 
+  /** The vehicles among the tokens made here (`vehicleModel.js`): each token's id with the shape of its picture. */
+  vehicleShapes() {
+    const shapes = new Map();
+    for (const [id, recipe] of Object.entries(this.recipes)) if (recipe.vehicle) shapes.set(id, recipe.vehicle);
+    return shapes;
+  }
+
   /** Marks a token as used now: the panel lists the tokens used last first. */
   async touch(id) {
     await this.keepRecipe(id, { usedAt: Date.now() });

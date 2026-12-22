@@ -12,6 +12,7 @@ const { folderOf } = require('./tokenModel.js');
 const { folderOfArt, tagsOf } = require('./atlasFiles.js');
 const { readStrokes } = require('./brushMask.js');
 const { linkOf } = require('./statblockNotes.js');
+const { readShape } = require('./vehicleModel.js');
 
 /** The stage's width. Art can show over the frame up to half a disc past the disc on every side. */
 const STAGE = 2;
@@ -44,6 +45,9 @@ function frameOf(value) {
   return color ? { id: value.id, color } : { id: value.id };
 }
 
+/** The largest size a vehicle may have, as Atlas' multiplier: 99 squares (`vehicleModel.js`). Any other token stops at 8. */
+const VEHICLE_MAX_SIZE = 50;
+
 /** How much removal takes until the user says otherwise. */
 const DEFAULT_TOLERANCE = 24;
 
@@ -58,7 +62,7 @@ function readRecipe(value) {
     ...newRecipe(),
     name: typeof value.name === 'string' ? value.name : '',
     tags: tagsOf(value.tags),
-    size: clamp(value.size, 0.25, 8, 1),
+    size: clamp(value.size, 0.25, readShape(value.vehicle) ? VEHICLE_MAX_SIZE : 8, 1),
     playerCharacter: value.playerCharacter === true,
     collection: typeof value.collection === 'string' ? value.collection : '',
     folder: folderOf(value.folder),
@@ -76,6 +80,8 @@ function readRecipe(value) {
   if (value.adopted === true) recipe.adopted = true;
   // The statblock note the token links in Atlas, as it was when the token was last saved here: Atlas' record is what counts
   if (linkOf(value.statblock) !== '') recipe.statblock = value.statblock;
+  // A vehicle (`vehicleModel.js`) keeps the shape of its picture, which says where its deck lies
+  if (readShape(value.vehicle)) recipe.vehicle = readShape(value.vehicle);
   // A token that came in a pack names the pack and its maker
   if (typeof value.pack === 'string' && value.pack !== '') Object.assign(recipe, { pack: value.pack, credit: typeof value.credit === 'string' ? value.credit : '' });
   return recipe;

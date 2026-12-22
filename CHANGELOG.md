@@ -4,6 +4,21 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+### Added
+
+- Vehicles, an experiment that waits for Atlas. A vehicle is a token that lies under the other tokens and carries them: a ship, a boat, a raft, a cart. "Make a vehicle… (experimental)" in the side panel (or **Make a vehicle from a picture (experimental)** in the command palette, or "Make a vehicle in ATM (experimental)" on a PNG or WebP in the file list) takes a picture seen from above with a transparent background, cuts off its empty margins, and asks for a name, a collection and how many squares its longer side spans, up to 99. Place the token as any other. On the map it stays under the tokens whatever you click, tokens that stand on it move with it when you drag it and swing round with it when you turn it, and a token you drag off its edge stays behind. Several vehicles on one map each carry their own, and a boat on a ship's deck is carried with whoever sits in it. Who is aboard is settled when the vehicle sets off: drag a ship under a swimmer and the swimmer stays in the water; let the ship stop under them and they are aboard for its next move. Undoing a vehicle's move in Atlas brings back the crew that made the trip and leaves everyone else where they are.
+
+### Known limits
+
+- Vehicles show up only with an Atlas whose plugin API can keep a token on the floor. No released Atlas can yet (0.24.0 cannot), so with those you will not see the buttons at all. ATM asks Atlas for the function itself and never goes around the API.
+- A vehicle's deck is the whole box around its picture, sails and bowsprit included. A token in the water close under an overhanging sail counts as on board and is carried along; move it clear of the picture to leave it behind.
+- A vehicle carries tokens. Drawings, texts, pins, walls, lights that are not on a token and fog stay where they are on the map.
+- Do not open a vehicle in the studio and save it: the studio would lay it out as a round token. To change one, make it again from its picture. A vehicle does not travel in a pack as a vehicle.
+- Do not drag the two resize arrows at a selected vehicle's ends: Atlas resizes a token to 9 squares at most, and the ship shrinks to that. Undo puts it back.
+- If you hold a vehicle still over another token for more than about half a second in the middle of a drag and then drag on, that token comes aboard: Atlas does not tell ATM where a drag begins and ends.
+- After Obsidian is restarted or reloaded, undoing a vehicle's earlier move also brings along any token the vehicle had stopped under.
+- Carrying needs ATM switched on. With ATM off, the vehicle still lies under the other tokens, and you move its crew with it by selecting them together.
+
 ## 0.1.7 - 2026-12-13
 
 ### Added
