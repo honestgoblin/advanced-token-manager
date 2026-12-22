@@ -22,6 +22,32 @@ An experiment is work whose shape or future is not settled yet: it may take long
 - An experiment that is finished merges into `develop` like any other change, with its category, change log entry and Discord post.
 - Publishing a pre-release, like pushing and opening pull requests, waits for the user to ask.
 
+## XTM: experimental features that need the Atlas Vibe fork
+
+XTM ("experimental token manager") names every ATM feature that works only because of functions in Atlas' plugin API that released Atlas does not have. Such a feature runs only with the Atlas Vibe fork (`Murphillious/atlas-vtt-vibe`), where those functions are built. The name is for keeping track of which features in use depend on the fork.
+
+- An XTM feature is offered behind two gates, and both must hold.
+  - The setting "Experimental: XTM features" in ATM's settings, off by default (`src/xtm.js`). With it off, ATM adds nothing to Atlas and calls none of those functions, whatever Atlas offers: a released Atlas that one day ships a function of the same name in another shape meets no XTM code.
+  - Each function the feature asks for exists, asked by function ("ATM must not be fragile").
+- There is one line of ATM, and no branch that collects XTM features. A feature is built on its own `exp/<what-it-tries>` branch and tried in the Dev Sandbox. Once it works and its tests pass, it merges into `develop` behind the two gates, and reaches `main` and the public plugin with the next release, where it stays out of sight for everyone who has not switched the setting on.
+- Every XTM feature is in the list handed to `xtm.start` in `src/studioPlugin.js`, with its name and the functions it asks for, so that the settings say which features this Atlas can run and what it lacks for the others.
+- Every XTM feature has a row in [docs/xtm.md](docs/xtm.md): what it does, each API function it asks for, where that function stands (fork branch, pull request to Atlas, released), and where its code is. Add or update the row in the same change as the code.
+- Its buttons, menu rows, commands and window titles say "(experimental)".
+- Its change log entry begins "XTM:" and says under "Known limits" that it needs the setting and that no released Atlas shows it. This holds although the feature is behind a setting: the user wants XTM features in the change log. It gets no Discord post while it is XTM.
+- When work touches the API functions a feature asks for, or an Atlas release or merged pull request changes where one stands, update the row and keep the old state in a dated line.
+- A feature stops being XTM when a released Atlas has every function it asks for. Then it leaves the list in `src/studioPlugin.js` and the setting's gate, loses "(experimental)", its row leaves the register, and it gets its category, change log entry and Discord post like any other change.
+- An experiment that needs nothing from the fork is not XTM and has no row.
+
+## Three vaults, one way through them
+
+A build is tried where a mistake costs least and moves on only when it held there. Each vault's Atlas and ATM are named in [docs/xtm.md](docs/xtm.md).
+
+- **Atlas Dev Sandbox** (`~/Atlas Dev Sandbox`): parallel work on larger structural changes. It takes builds of `exp/*` branches and whatever Atlas build that work needs.
+- **Atlas QA Sandbox** (`~/Atlas QA Sandbox`): changes, updates, fixes and minor features, mostly ATM's. It takes builds of `develop`, on the Atlas Vibe build the Campaign Vault runs or the one meant for it next, so that what passes here says something about the table.
+- **Campaign Vault**: actual play. ATM comes from Obsidian's community plugins, a released version; Atlas Vibe is a tagged build. What goes in and how is in `TOUCH-TABLE-UPDATES.md` of the Atlas fork, which holds for every Atlas build copied anywhere.
+- Before copying a build into a vault, look at what is installed there: other sessions copy builds too. Never touch a plugin's `data.json`.
+- Copying a build into any vault waits for the user to ask, and for the Campaign Vault each time anew.
+
 ## Every change is a new feature, an enhancement or a fix, and that sets the version
 
 Decide the category of each change users can notice, as part of the same work, and say it when the work is reported.

@@ -255,8 +255,9 @@ export function standInObsidian(): { obsidian: Record<string, unknown>; notices:
   class ItemView { contentEl = document.createElement('div'); constructor(public leaf: unknown) {} }
   class Notice { constructor(text: string) { notices.push(text); } }
   class Menu { addItem(): this { return this; } showAtMouseEvent(): void {} }
+  class PluginSettingTab { containerEl = document.createElement('div'); constructor(public app: unknown, public plugin: unknown) {} }
 
-  return { obsidian: { Modal, FuzzySuggestModal, ItemView, Notice, Menu, Setting, TFile }, notices, open: () => opened };
+  return { obsidian: { Modal, FuzzySuggestModal, ItemView, Notice, Menu, PluginSettingTab, Setting, TFile }, notices, open: () => opened };
 }
 
 /** A plugin as Obsidian hands one to its code, on a vault in memory. The frames ATM brings lie in the plugin's folder, or with `carried` inside the plugin as in a release. */
@@ -292,6 +293,8 @@ export async function standInPlugin(vault: Vault, carried = false): Promise<Reco
     saveData: async (value: unknown) => { data = JSON.parse(JSON.stringify(value)); },
     registerView: () => {},
     registerEvent: () => {},
+    register: () => {},
+    addSettingTab: () => {},
     addRibbonIcon: () => {},
     addCommand: () => {},
   };
