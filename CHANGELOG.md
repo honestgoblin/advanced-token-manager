@@ -17,9 +17,6 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 ### Known limits
 
 - A frame or backdrop that a ticked token is made with is imported with that token and cannot be unticked while the token is ticked; its row says "Goes with a token you ticked." Untick the token first to leave its frame or backdrop out.
-
-### Known limits
-
 - XTM features are ATM's experimental features that need functions Atlas' plugin API does not have in any release yet. They are off until you switch on "Experimental: XTM features" in ATM's settings, and with Atlas as you install it from the community plugins switching it on changes nothing. The settings list each XTM feature and say what your Atlas lacks for it; [docs/xtm.md](docs/xtm.md) says what each waits for.
 - Status rings show up only with an Atlas whose plugin API lets a companion draw on single tokens and add a row to a token's menu. No released Atlas can yet (0.24.0 cannot), so with those you will not see the row at all, also with XTM features switched on. ATM asks Atlas for the functions themselves and never goes around the API.
 - A token wears one status ring at a time. A new color replaces the old one.
