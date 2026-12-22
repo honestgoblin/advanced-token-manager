@@ -12,9 +12,12 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 ### Enhancements
 
 - ATM now spells its words in American English throughout: "Frame color", "Color backdrop", "Favorites", "License", "Center the art again" and so on, in the studio, the side panel, pack windows and the README. Packs keep working as before: a pack made with an earlier version still shows its license.
+- Choose what to import from a pack. The window a pack opens in now lists its tokens, frames and backdrops as rows with a tick each, like "Make bulk tokens…". Everything you do not have yet starts ticked; untick what you do not want, or use "Tick all" and "Tick none" above each list. What is already in your library is shown dimmed and cannot be ticked. The button says how many pictures and tokens it will add. What you leave out stays on offer: open the pack again later and it is ticked, ready to add.
+- Tags of your own for each kind in a pack. Tokens, frames and backdrops each have a "Tags for…" field in the import window. What you type there is added to everything of that kind you import, besides the tags the pack gives it and the pack's name. For tokens, the tags of the chosen Atlas collection are shown as chips to click, as in "Make bulk tokens…".
 
 ### Known limits
 
+- A frame or backdrop that a ticked token is made with is imported with that token and cannot be unticked while the token is ticked; its row says "Goes with a token you ticked." Untick the token first to leave its frame or backdrop out.
 - XTM features are ATM's experimental features that need functions Atlas' plugin API does not have in any release yet. They are off until you switch on "Experimental: XTM features" in ATM's settings, and with Atlas as you install it from the community plugins switching it on changes nothing. The settings list each XTM feature and say what your Atlas lacks for it; [docs/xtm.md](docs/xtm.md) says what each waits for.
 - Status rings show up only with an Atlas whose plugin API lets a companion draw on single tokens and add a row to a token's menu. No released Atlas can yet (0.24.0 cannot), so with those you will not see the row at all, also with XTM features switched on. ATM asks Atlas for the functions themselves and never goes around the API.
 - A token wears one status ring at a time. A new color replaces the old one.
