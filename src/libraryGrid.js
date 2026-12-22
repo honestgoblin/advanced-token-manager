@@ -13,7 +13,7 @@ const WORDS = {
 };
 const PICTURES = 'image/png,image/webp,image/jpeg';
 
-/** What a frame's picture says of itself: how wide its opening is and whether it is grey and so takes a colour. */
+/** What a frame's picture says of itself: how wide its opening is and whether it is gray and so takes a color. */
 function frameFacts(bitmap) {
   const side = Math.min(512, bitmap.width);
   const pixels = pixelsOf(bitmap, side, Math.round(side * bitmap.height / bitmap.width));
@@ -58,7 +58,7 @@ module.exports = (obsidian) => {
       new Setting(this.fields).setName('Name').addText((text) => text.setValue(this.facts.name).onChange((value) => { this.facts.name = value; }));
       new Setting(this.fields).setName('Tags').setDesc('Your own words, with commas between them: nature, steampunk, flames, stone.').addText((text) => text.setValue(this.facts.tags).onChange((value) => { this.facts.tags = value; }));
       if (this.kind !== 'frame') return;
-      new Setting(this.fields).setName('Takes a colour').setDesc('For a grey frame: the studio offers a colour for it. Off for a frame that keeps its own colours.').addToggle((toggle) => toggle.setValue(this.facts.tint).onChange((value) => { this.facts.tint = value; }));
+      new Setting(this.fields).setName('Takes a color').setDesc('For a gray frame: the studio offers a color for it. Off for a frame that keeps its own colors.').addToggle((toggle) => toggle.setValue(this.facts.tint).onChange((value) => { this.facts.tint = value; }));
       new Setting(this.fields).setName('Opening').setDesc('How wide the see-through middle is. The circle on the picture shows where the art will end.').addSlider((slider) => slider.setLimits(0.4, 0.97, 0.01).setValue(this.facts.opening).setDynamicTooltip().onChange((value) => { this.facts.opening = value; this.showOpening(); }));
     }
 
@@ -82,7 +82,7 @@ module.exports = (obsidian) => {
       input.click();
     }
 
-    /** Reads a new picture: a frame's opening and whether it is grey are measured, and offered for correction. */
+    /** Reads a new picture: a frame's opening and whether it is gray are measured, and offered for correction. */
     async take(file) {
       try {
         const bitmap = await createImageBitmap(file);
@@ -127,7 +127,7 @@ module.exports = (obsidian) => {
     const bar = host.createDiv({ cls: 'atm-library__bar' });
     const search = bar.createEl('input', { attr: { type: 'search', placeholder: `Search ${words.one}s`, 'aria-label': `Search ${words.one}s` } });
     search.value = filter.text;
-    const starred = bar.createEl('button', { text: '★ Favourites', cls: `atm-chip${filter.starred ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(filter.starred) } });
+    const starred = bar.createEl('button', { text: '★ Favorites', cls: `atm-chip${filter.starred ? ' is-on' : ''}`, attr: { type: 'button', 'aria-pressed': String(filter.starred) } });
     bar.createEl('button', { text: words.add, attr: { type: 'button' } }).addEventListener('click', () => new EntryDialog(app, store, ask.kind, null).open());
     const chips = host.createDiv({ cls: ask.fold ? 'atm-tokens__filter' : 'atm-library__tags' });
     const grid = host.createDiv({ cls: 'atm-library__grid' });
@@ -151,7 +151,7 @@ module.exports = (obsidian) => {
       face.addEventListener('contextmenu', (event) => menuFor(entry, event));
       const foot = cell.createDiv({ cls: 'atm-tile__foot' });
       foot.createSpan({ text: entry.name, cls: 'atm-tile__name' });
-      const star = foot.createEl('button', { text: entry.star ? '★' : '☆', cls: 'atm-tile__star', attr: { type: 'button', 'aria-pressed': String(entry.star), 'aria-label': entry.star ? `${entry.name}: favourite` : `${entry.name}: make a favourite` } });
+      const star = foot.createEl('button', { text: entry.star ? '★' : '☆', cls: 'atm-tile__star', attr: { type: 'button', 'aria-pressed': String(entry.star), 'aria-label': entry.star ? `${entry.name}: favorite` : `${entry.name}: make a favorite` } });
       star.addEventListener('click', () => store.change(ask.kind, entry.id, { star: !entry.star }).catch((error) => console.error('[ATM] Could not star', error)));
     }
 

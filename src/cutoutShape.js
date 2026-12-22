@@ -122,7 +122,7 @@ function readCutout(value) {
 }
 
 /**
- * A painted area on a canvas `width` by `height`, in one colour: every stroke as a line with round
+ * A painted area on a canvas `width` by `height`, in one color: every stroke as a line with round
  * ends, as wide as the brush was. A stroke that takes away clears what lies under it.
  */
 function paintStrokes(context, strokes, width, height, color) {

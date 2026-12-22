@@ -95,7 +95,7 @@ module.exports = (obsidian) => {
       const field = (name, key, hint) => new Setting(host).setName(name).setDesc(hint).addText((input) => input.setValue(this.facts[key]).onChange((value) => { this.facts[key] = value; }));
       field('Pack name', 'name', 'Shown to whoever opens the pack, and added to everything in it as a tag.');
       field('Made by', 'author', 'Your name or handle, and the artist if that is someone else.');
-      field('Licence', 'licence', 'What others may do with the art, for example "Personal use only" or "CC BY 4.0".');
+      field('License', 'licence', 'What others may do with the art, for example "Personal use only" or "CC BY 4.0".');
       field('Notes', 'notes', 'Anything else: a link, a thank-you, what the pack is for.');
       const bar = host.createDiv({ cls: 'atm-library__bar' });
       const search = bar.createEl('input', { attr: { type: 'search', placeholder: 'Search by name or tag', 'aria-label': 'Search by name or tag' } });
@@ -280,12 +280,12 @@ module.exports = (obsidian) => {
       this.newItems = this.fresh();
       this.newTokens = this.freshTokens();
       const facts = host.createEl('dl', { cls: 'atm-pack__facts' });
-      for (const [label, value] of [['Made by', pack.author], ['Licence', pack.licence], ['Notes', pack.notes]]) {
+      for (const [label, value] of [['Made by', pack.author], ['License', pack.licence], ['Notes', pack.notes]]) {
         if (value === '') continue;
         facts.createEl('dt', { text: label });
         facts.createEl('dd', { text: value });
       }
-      if (pack.licence === '') host.createEl('p', { text: 'This pack states no licence. Ask its maker what you may do with the art.', cls: 'atm-pack__lead' });
+      if (pack.licence === '') host.createEl('p', { text: 'This pack states no license. Ask its maker what you may do with the art.', cls: 'atm-pack__lead' });
       if (this.newItems.length + this.newTokens.length > 0) host.createEl('p', { text: 'Everything you do not have yet is ticked. Untick what you do not want, and give the tokens, frames and backdrops tags of your own if you like: each kind has its own.', cls: 'atm-pack__lead' });
       if (pack.tokens.length > 0) {
         const rows = this.section(host, 'token', 'Tokens', pack.tokens, this.newTokens, () => {
