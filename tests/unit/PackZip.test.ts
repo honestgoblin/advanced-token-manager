@@ -132,6 +132,7 @@ describe('a pack as a zip', () => {
     const ids = new Map([['frame:frame-1', 'frame-99-new'], ['backdrop:backdrop-1', 'backdrop-77-new']]);
     const made = zip.tokenFacts(pack, pack.tokens[0], 'Theirs', ids);
     expect(made).toMatchObject({ name: 'Goblin Scout', tags: ['Goblinoid', 'Scout', 'Forest set'], size: 0.75, collection: 'Theirs', folder: 'Monsters/Goblins', frame: { id: 'frame-99-new', color: '#aa3300' }, backdrop: { kind: 'image', id: 'backdrop-77-new' }, pack: 'Forest set', credit: 'Ryan · CC BY 4.0' });
+    expect(zip.tokenFacts(pack, pack.tokens[0], 'Theirs', ids, 'Ambush, scout').tags).toEqual(['Goblinoid', 'Scout', 'Ambush', 'Forest set']);
     expect(zip.tokenFacts(pack, pack.tokens[1], 'Theirs', new Map())).toMatchObject({ frame: { id: 'builtin:band' }, backdrop: { kind: 'color', color: '#102030' } });
     // The frame was left out of what was added: the token comes without it rather than with a dead id
     expect(zip.tokenFacts(pack, pack.tokens[0], 'Theirs', new Map())).toMatchObject({ frame: null, backdrop: null });

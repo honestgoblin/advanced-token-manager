@@ -684,10 +684,6 @@
   margin: 0;
 }
 
-.atm-pack .atm-tile.is-there {
-  opacity: 0.45;
-}
-
 .atm-pack-link__url {
   width: 100%;
 }
@@ -884,8 +880,41 @@
   cursor: grabbing;
 }
 
-.modal.atm-intake {
+.modal.atm-intake,
+.modal.atm-pack-import {
   width: min(860px, 92vw);
+}
+
+/* A pack's review: rows as in bulk token creation, several side by side, each kind in a list of its own. */
+.atm-pack__rows {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  max-height: 36vh;
+}
+
+.atm-pack__rows .atm-intake__row {
+  grid-template-columns: auto 48px 1fr;
+  gap: var(--size-4-2);
+}
+
+.atm-pack__rows .atm-intake__shown {
+  width: 48px;
+  height: 48px;
+}
+
+.atm-pack__about {
+  display: grid;
+  gap: var(--size-2-1);
+  min-width: 0;
+}
+
+.atm-pack__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atm-pack__rows .atm-intake__state:empty {
+  display: none;
 }
 
 .atm-intake__rows {
