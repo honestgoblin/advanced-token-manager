@@ -57,6 +57,10 @@ ATM writes Atlas' token files itself. Should a later Atlas change how it stores 
 
 Tested with Atlas VTT 0.23.0. ATM uses only the files Atlas keeps its tokens in, never Atlas' inner workings, and those files are read the same way in 0.22.1 and 0.23.0. What Atlas' plugin API would have to offer for ATM to do more is collected in [docs/atlas-requests.md](docs/atlas-requests.md).
 
+## Experimental features (XTM)
+
+Some features of ATM are experiments that need functions Atlas' plugin API does not have in any release yet. They are called XTM features and say "(experimental)" wherever they appear. They are off unless you switch on "Experimental: XTM features" in ATM's settings, and with Atlas as the community plugins install it, switching it on changes nothing: ATM asks Atlas for each function and offers a feature only where they are all there. The settings list the XTM features and what your Atlas lacks for each, and [docs/xtm.md](docs/xtm.md) says what each one waits for.
+
 ## Privacy
 
 ATM works offline. It makes no network request, has no telemetry and needs no account. A pack is a file you hand on yourself: to share one by link, upload the zip where you like and link to it.

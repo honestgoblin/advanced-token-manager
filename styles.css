@@ -1034,3 +1034,37 @@
   opacity: 0.6;
   font-size: var(--font-ui-smaller);
 }
+
+/* Status rings (experimental): the window of colors */
+.atm-status-ring__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+.atm-status-ring__color {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 6px solid var(--atm-ring-color);
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--background-modifier-border), inset 0 0 0 1px var(--background-modifier-border);
+  cursor: pointer;
+}
+
+.atm-status-ring__color.is-on {
+  background: var(--atm-ring-color);
+}
+
+.atm-status-ring__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.atm-status-ring__more .mod-warning {
+  margin-left: auto;
+}

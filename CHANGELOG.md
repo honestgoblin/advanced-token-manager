@@ -4,9 +4,22 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+### New features
+
+- XTM: Status rings, an experimental feature that waits for Atlas. With "Experimental: XTM features" switched on in ATM's settings, right-click a token on Atlas' map and choose "Status ring… (experimental)": a small window offers ten colors, any other color from a color field, and "No ring". A click draws a colored ring several pixels wide around the token, outside its own ring, with a thin dark line on both sides so that it shows on any map: red for the one that is poisoned, blue for the one that is blessed, whatever your table agrees on. With several tokens selected, the row rings them all at once. The ring is drawn on your map and in the player window, moves and grows with the token, and is still there after Obsidian restarts. **Take the status ring off every token (experimental)** in the command palette clears them all.
+
 ### Enhancements
 
 - ATM now spells its words in American English throughout: "Frame color", "Color backdrop", "Favorites", "License", "Center the art again" and so on, in the studio, the side panel, pack windows and the README. Packs keep working as before: a pack made with an earlier version still shows its license.
+
+### Known limits
+
+- XTM features are ATM's experimental features that need functions Atlas' plugin API does not have in any release yet. They are off until you switch on "Experimental: XTM features" in ATM's settings, and with Atlas as you install it from the community plugins switching it on changes nothing. The settings list each XTM feature and say what your Atlas lacks for it; [docs/xtm.md](docs/xtm.md) says what each waits for.
+- Status rings show up only with an Atlas whose plugin API lets a companion draw on single tokens and add a row to a token's menu. No released Atlas can yet (0.24.0 cannot), so with those you will not see the row at all, also with XTM features switched on. ATM asks Atlas for the functions themselves and never goes around the API.
+- A token wears one status ring at a time. A new color replaces the old one.
+- Players who join through Atlas Online in a browser do not see status rings: Atlas sends them a token's art and its own ring color only. The player window on your own computer shows them.
+- Which token wears which ring is kept in ATM's data, not in the map. A copy of a ringed token starts without a ring, a map moved to another vault arrives without its rings, and with ATM switched off the rings are not drawn; they come back when it is switched on.
+- The row sits among Atlas' own rows of the token's menu and opens a window: Atlas' API gives a companion one row there, with no colors inside the menu itself.
 
 ## 0.1.7 - 2026-12-13
 
