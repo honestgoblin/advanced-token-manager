@@ -64,16 +64,26 @@ describe('carrying', () => {
     expect(vehicles.carry(before, [ship(1140, 500), piece('mate', 1400, 450)], shapes, 0)).toEqual([]);
   });
 
-  it('swings the crew round the ship\'s middle on a quarter turn, and turns them with it', () => {
+  it('swings the crew round the ship\'s middle on a quarter turn, and leaves each facing as it did', () => {
     const before = [ship(1000, 500), piece('lookout', 1700, 500, { rotation: 90 }), piece('cook', 1000, 640)];
     const after = [ship(1000, 500, 90), before[1]!, before[2]!];
     const [cook, lookout] = sorted(vehicles.carry(before, after, shapes, CELL)) as Piece[];
     expect(lookout!.x).toBeCloseTo(1000);
     expect(lookout!.y).toBeCloseTo(1200);
-    expect(lookout!.rotation).toBe(180);
+    expect(lookout).not.toHaveProperty('rotation');
     expect(cook!.x).toBeCloseTo(860);
     expect(cook!.y).toBeCloseTo(500);
-    expect(cook!.rotation).toBe(90);
+    expect(cook).not.toHaveProperty('rotation');
+  });
+
+  it('turns a boat on the deck with the ship, and leaves the rower in it facing as they did', () => {
+    const before = [ship(1000, 500), boat(1700, 500), piece('rower', 1700, 500, { rotation: 45 })];
+    const after = [ship(1000, 500, 90), before[1]!, before[2]!];
+    const [carried, rower] = sorted(vehicles.carry(before, after, shapes, CELL)) as Piece[];
+    expect(carried).toMatchObject({ id: 'boat', rotation: 90 });
+    expect(carried!.y).toBeCloseTo(1200);
+    expect(rower!.y).toBeCloseTo(1200);
+    expect(rower).not.toHaveProperty('rotation');
   });
 
   it('leaves a token Atlas already took along, as when ship and crew are dragged as one selection', () => {

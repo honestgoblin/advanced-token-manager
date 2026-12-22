@@ -130,8 +130,10 @@ function crewOf(vehicle, tokens, shape, cell) {
 
 /**
  * What to move after the map changed from `before` to `after`, so that every token that stood on a
- * vehicle which moved or turned still stands on the same plank: each move is `{ id, x, y }`, with a
- * `rotation` where the vehicle turned, so that a helmsman goes on facing the bow.
+ * vehicle which moved or turned still stands on the same plank: each move is `{ id, x, y }`. A
+ * creature keeps the way it faces when the vehicle under it turns: its portrait stays upright to the
+ * map, as every other token's on it. A vehicle on the deck, a boat on a ship, is turned with it (a
+ * `rotation` in its move), as part of the ship.
  *
  * Who stands on a vehicle is asked of `before` (`crewOf`), unless `crews` names the vehicle's crew:
  * a map from a vehicle's id to the ids aboard. The carrier names it while a vehicle is under way, so
@@ -156,11 +158,13 @@ function carry(before, after, shapes, cell, crews) {
       const [dx, dy] = [stood.x - then.x, stood.y - then.y];
       const x = now.x + dx * cos - dy * sin;
       const y = now.y + dx * sin + dy * cos;
+      // Only a vehicle on the deck turns with it; a creature goes round the middle and faces as it did
+      const turns = Math.abs(turn) > NEAR && typeof rider.assetId === 'string' && shapes.has(rider.assetId);
       const rotation = turnOf(stood.rotation + turn);
       const there = Math.abs(rider.x - x) <= NEAR && Math.abs(rider.y - y) <= NEAR;
-      const facing = Math.abs(turned(rider.rotation, rotation)) <= NEAR;
+      const facing = !turns || Math.abs(turned(rider.rotation, rotation)) <= NEAR;
       if (there && facing) continue;
-      moves.set(rider.id, Math.abs(turn) > NEAR ? { id: rider.id, x, y, rotation } : { id: rider.id, x, y });
+      moves.set(rider.id, turns ? { id: rider.id, x, y, rotation } : { id: rider.id, x, y });
     }
   }
   // A vehicle the user moved keeps the place the user gave it, also where a larger one under it moved too
