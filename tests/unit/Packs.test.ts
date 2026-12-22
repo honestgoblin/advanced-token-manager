@@ -75,6 +75,7 @@ describe('a pack of frames and backdrops', () => {
     const { pack } = packs.readPack(built());
     const facts = packs.entryFacts(pack, pack.items[0]);
     expect(facts).toMatchObject({ name: 'Oak Wreath', tags: ['nature', 'wood', 'forest set'], pack: 'Forest set', credit: 'Ryan · CC BY 4.0', tint: true, opening: 0.8 });
+    expect(packs.entryFacts(pack, pack.items[0], ' Mine, wood ,').tags).toEqual(['nature', 'wood', 'mine', 'forest set']);
     const kept = library.readLibrary([{ ...facts, id: 'frame-9', file: 'oak_1.png' }], 'frame');
     expect(kept[0]).toMatchObject({ pack: 'Forest set', credit: 'Ryan · CC BY 4.0', star: false });
     expect(packs.has(kept, pack, pack.items[0])).toBe(true);

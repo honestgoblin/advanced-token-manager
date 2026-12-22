@@ -4,6 +4,15 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+### Changed
+
+- Choose what to import from a pack. The window a pack opens in now lists its tokens, frames and backdrops as rows with a tick each, like "Make bulk tokens…". Everything you do not have yet starts ticked; untick what you do not want, or use "Tick all" and "Tick none" above each list. What is already in your library is shown dimmed and cannot be ticked. The button says how many pictures and tokens it will add. What you leave out stays on offer: open the pack again later and it is ticked, ready to add.
+- Tags of your own for each kind in a pack. Tokens, frames and backdrops each have a "Tags for…" field in the import window. What you type there is added to everything of that kind you import, besides the tags the pack gives it and the pack's name. For tokens, the tags of the chosen Atlas collection are shown as chips to click, as in "Make bulk tokens…".
+
+### Known limits
+
+- A frame or backdrop that a ticked token is made with is imported with that token and cannot be unticked while the token is ticked; its row says "Goes with a token you ticked." Untick the token first to leave its frame or backdrop out.
+
 ## 0.1.7 - 2026-12-13
 
 ### Added

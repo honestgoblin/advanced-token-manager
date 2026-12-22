@@ -1,11 +1,12 @@
 /*
  * Packs on screen: a window that makes a pack from the frames, backdrops and tokens the user
- * chooses, and one that shows what a pack file holds before anything of it enters ATM. A pack is a
+ * chooses, and one that shows what a pack file holds, where the user ticks what of it enters ATM. A pack is a
  * zip (`packZip.js`); the older one-file text pack (`packModel.js`) is still read.
  */
 const packs = require('./packModel.js');
 const zip = require('./packZip.js');
 const library = require('./libraryModel.js');
+const atlas = require('./atlasFiles.js');
 
 const FOLDER = 'ATM/packs';
 const KINDS = [['frame', 'Frames'], ['backdrop', 'Backdrops']];
@@ -204,7 +205,11 @@ module.exports = (obsidian) => {
     }
   }
 
-  /** Shows a pack that was read, and adds what ATM does not hold of it when the user says so. */
+  /**
+   * Shows a pack that was read, and adds what the user leaves ticked of it. Everything ATM does not
+   * hold yet starts out ticked; what it holds already cannot be ticked. Each kind (tokens, frames,
+   * backdrops) has a field of tags that everything added of that kind gets besides the pack's own.
+   */
   class PackImport extends Modal {
     constructor(app, store, pack, left) {
       super(app);
@@ -213,6 +218,13 @@ module.exports = (obsidian) => {
       this.left = left;
       this.urls = [];
       this.collection = '';
+      this.atlasTags = new Map();
+      /** The items and tokens the user unticked. */
+      this.unticked = new Set();
+      /** The tags typed for each kind, as typed. */
+      this.extra = { token: '', frame: '', backdrop: '' };
+      /** What each row shows, by its item or token: `{ line, tick, state }`. */
+      this.lines = new Map();
     }
 
     fresh() {
@@ -224,6 +236,27 @@ module.exports = (obsidian) => {
       return this.pack.tokens.filter((token) => !zip.hasToken(kept, this.pack, token));
     }
 
+    /** The new tokens that are ticked; none while there is no collection for them to go into. */
+    chosenTokens() {
+      return this.collection === '' ? [] : this.newTokens.filter((token) => !this.unticked.has(token));
+    }
+
+    /** The new frames and backdrops the ticked tokens are made with: they come along with them. */
+    needed() {
+      const keys = new Set();
+      for (const { look } of this.chosenTokens()) {
+        if (look.frame && look.frame.key) keys.add(`frame:${look.frame.key}`);
+        if (look.backdrop && look.backdrop.key) keys.add(`backdrop:${look.backdrop.key}`);
+      }
+      return new Set(this.newItems.filter((item) => item.key && keys.has(`${item.kind}:${item.key}`)));
+    }
+
+    /** The new frames and backdrops that are added: the ticked ones, and those a ticked token needs. */
+    chosenItems() {
+      const needed = this.needed();
+      return this.newItems.filter((item) => needed.has(item) || !this.unticked.has(item));
+    }
+
     urlOf(bytes) {
       const url = URL.createObjectURL(new Blob([bytes]));
       this.urls.push(url);
@@ -233,13 +266,19 @@ module.exports = (obsidian) => {
     async onOpen() {
       const { pack } = this;
       this.modalEl.addClass('atm-pack');
-      this.titleEl.setText(`Pack: ${pack.name}`);
+      this.modalEl.addClass('atm-pack-import');
+      this.titleEl.setText(`Import pack: ${pack.name}`);
       const host = this.contentEl;
       host.empty();
       // Nothing is waited for where the pack holds no token: the window is then drawn at once
       let collections = [];
-      if (pack.tokens.length > 0) collections = await this.store.collections();
+      if (pack.tokens.length > 0) {
+        collections = await this.store.collections();
+        this.atlasTags = new Map(await Promise.all(collections.map(async (name) => [name, await this.store.tokenTags(name)])));
+      }
       this.collection = collections.includes(this.store.lastCollection) ? this.store.lastCollection : (collections[0] || '');
+      this.newItems = this.fresh();
+      this.newTokens = this.freshTokens();
       const facts = host.createEl('dl', { cls: 'atm-pack__facts' });
       for (const [label, value] of [['Made by', pack.author], ['Licence', pack.licence], ['Notes', pack.notes]]) {
         if (value === '') continue;
@@ -247,44 +286,120 @@ module.exports = (obsidian) => {
         facts.createEl('dd', { text: value });
       }
       if (pack.licence === '') host.createEl('p', { text: 'This pack states no licence. Ask its maker what you may do with the art.', cls: 'atm-pack__lead' });
-      const fresh = this.fresh();
-      const freshTokens = this.freshTokens();
+      if (this.newItems.length + this.newTokens.length > 0) host.createEl('p', { text: 'Everything you do not have yet is ticked. Untick what you do not want, and give the tokens, frames and backdrops tags of your own if you like: each kind has its own.', cls: 'atm-pack__lead' });
       if (pack.tokens.length > 0) {
-        host.createEl('h4', { text: `Tokens (${pack.tokens.length})` });
-        const grid = host.createDiv({ cls: 'atm-library__grid' });
-        for (const token of pack.tokens) {
-          const cell = grid.createDiv({ cls: `atm-tile${freshTokens.includes(token) ? '' : ' is-there'}` });
-          const face = cell.createDiv({ cls: 'atm-tile__face' });
-          if (PLAYS.test(`.${token.finished.extension}`)) face.createDiv({ text: '▶', cls: 'atm-panel__moving' });
-          else face.createEl('img', { attr: { src: this.urlOf(token.finished.bytes), alt: '' } });
-          cell.createDiv({ cls: 'atm-tile__foot' }).createSpan({ text: token.name, cls: 'atm-tile__name', attr: { title: [token.folder, ...token.tags].filter((part) => part !== '').join(', ') } });
-        }
-        if (collections.length === 0) host.createEl('p', { text: 'Atlas has no collection yet, and a token needs one to go into. Make a collection in Atlas, then open this pack again for its tokens. Its frames and backdrops can be added now.', cls: 'atm-pack__lead' });
-        else if (freshTokens.length > 0) new Setting(host).setName('Collection').setDesc('The Atlas collection the tokens go into, each in the folder the pack names for it.').addDropdown((dropdown) => {
-          for (const name of collections) dropdown.addOption(name, name);
-          dropdown.setValue(this.collection).onChange((value) => { this.collection = value; });
+        const rows = this.section(host, 'token', 'Tokens', pack.tokens, this.newTokens, () => {
+          if (collections.length === 0) host.createEl('p', { text: 'Atlas has no collection yet, and a token needs one to go into. Make a collection in Atlas, then open this pack again for its tokens. Its frames and backdrops can be added now.', cls: 'atm-pack__lead' });
+          else if (this.newTokens.length > 0) new Setting(host).setName('Collection').setDesc('The Atlas collection the tokens go into, each in the folder the pack names for it.').addDropdown((dropdown) => {
+            for (const name of collections) dropdown.addOption(name, name);
+            dropdown.setValue(this.collection).onChange((value) => { this.collection = value; this.drawTags(); });
+          });
         });
+        for (const token of pack.tokens) this.row(rows, token, PLAYS.test(`.${token.finished.extension}`) ? null : token.finished.bytes, [token.folder, ...token.tags]);
       }
       for (const [kind, title] of KINDS) {
         const items = pack.items.filter((item) => item.kind === kind);
         if (items.length === 0) continue;
-        host.createEl('h4', { text: `${title} (${items.length})` });
-        const grid = host.createDiv({ cls: 'atm-library__grid' });
-        for (const item of items) {
-          const cell = grid.createDiv({ cls: `atm-tile${fresh.includes(item) ? '' : ' is-there'}` });
-          cell.createDiv({ cls: 'atm-tile__face' }).createEl('img', { attr: { src: this.urlOf(item.bytes), alt: '' } });
-          cell.createDiv({ cls: 'atm-tile__foot' }).createSpan({ text: item.name, cls: 'atm-tile__name', attr: { title: item.tags.join(', ') } });
-        }
+        const rows = this.section(host, kind, title, items, this.newItems.filter((item) => item.kind === kind));
+        for (const item of items) this.row(rows, item, item.bytes, item.tags);
       }
       const foot = host.createDiv({ cls: 'atm-pack__foot' });
-      const tokensToAdd = this.collection === '' ? 0 : freshTokens.length;
-      const there = pack.items.length - fresh.length + pack.tokens.length - freshTokens.length;
+      this.count = foot.createSpan({ cls: 'atm-pack__count' });
+      this.go = foot.createEl('button', { cls: 'mod-cta', attr: { type: 'button' } });
+      this.go.addEventListener('click', () => { this.go.disabled = true; this.add(); });
+      this.drawTags();
+      this.mark();
+    }
+
+    /**
+     * One kind's part of the window: its heading, what `above` puts under it, its tags and its
+     * buttons to tick all or none where something of it is new, and the list its rows go into.
+     */
+    section(host, kind, title, all, fresh, above) {
+      const one = title.toLowerCase();
+      host.createEl('h4', { text: `${title} (${all.length})` });
+      if (above) above();
+      if (fresh.length > 0 && (kind !== 'token' || this.collection !== '')) {
+        const setting = new Setting(host).setName(`Tags for ${one}`).setDesc(`Added to every one of the ${one} you add, besides the tags the pack gives it and the pack's name. Put commas between them.`).addText((text) => {
+          if (kind === 'token') this.tagsField = text;
+          text.setValue(this.extra[kind]).onChange((value) => { this.extra[kind] = value; if (kind === 'token') this.markTags(); });
+        });
+        if (kind === 'token') {
+          this.tagsRow = setting;
+          this.tagChips = host.createDiv({ cls: 'atm-library__tags atm-studio__tags', attr: { role: 'group', 'aria-label': 'Atlas\' tags in this collection' } });
+        }
+        const bar = host.createDiv({ cls: 'atm-library__bar' });
+        const tick = (on) => { for (const thing of fresh) this.unticked[on ? 'delete' : 'add'](thing); this.mark(); };
+        bar.createEl('button', { text: 'Tick all', attr: { type: 'button', 'aria-label': `Tick all ${one}` } }).addEventListener('click', () => tick(true));
+        bar.createEl('button', { text: 'Tick none', attr: { type: 'button', 'aria-label': `Tick no ${one}` } }).addEventListener('click', () => tick(false));
+      }
+      return host.createDiv({ cls: 'atm-intake__rows atm-pack__rows' });
+    }
+
+    /** A row of the review: a tick, the picture (none for a moving one), the name and the pack's tags for it. */
+    row(rows, thing, bytes, tags) {
+      const line = rows.createDiv({ cls: 'atm-intake__row' });
+      const tick = line.createEl('input', { attr: { type: 'checkbox', 'aria-label': `Add ${thing.name}` } });
+      tick.addEventListener('change', () => { this.unticked[tick.checked ? 'delete' : 'add'](thing); this.mark(); });
+      const shown = line.createDiv({ cls: 'atm-intake__shown' });
+      if (bytes) shown.createEl('img', { attr: { src: this.urlOf(bytes), alt: '', loading: 'lazy' } });
+      else shown.createDiv({ text: '▶', cls: 'atm-panel__moving' });
+      const facts = line.createDiv({ cls: 'atm-pack__about' });
+      facts.createDiv({ text: thing.name, cls: 'atm-pack__name', attr: { title: thing.name } });
+      const said = tags.filter((part) => part !== '').join(', ');
+      if (said !== '') facts.createDiv({ text: said, cls: 'atm-intake__file', attr: { title: said } });
+      const state = facts.createDiv({ cls: 'atm-intake__state' });
+      this.lines.set(thing, { line, tick, state });
+    }
+
+    /** The collection's tags in Atlas as chips under the tokens' tags, to switch on and off. */
+    drawTags() {
+      this.chips = new Map();
+      if (!this.tagChips) return;
+      const registered = this.atlasTags.get(this.collection) || [];
+      this.tagChips.empty();
+      for (const name of registered) {
+        const chip = this.tagChips.createEl('button', { text: name, cls: 'atm-chip', attr: { type: 'button' } });
+        chip.addEventListener('click', () => { this.extra.token = atlas.toggleTag(this.extra.token, name).join(', '); this.tagsField.setValue(this.extra.token); this.markTags(); });
+        this.chips.set(name, chip);
+      }
+      this.markTags();
+    }
+
+    markTags() {
+      const carried = atlas.tagsOf(this.extra.token);
+      for (const [name, chip] of this.chips) {
+        const on = carried.some((tag) => atlas.isTag(tag, name));
+        chip.classList.toggle('is-on', on);
+        chip.setAttribute('aria-pressed', String(on));
+      }
+    }
+
+    /** Shows every row as it stands now, and what the button would add. */
+    mark() {
+      const needed = this.needed();
+      const items = new Set(this.chosenItems());
+      const tokens = new Set(this.chosenTokens());
+      const isNew = new Set([...this.newItems, ...this.newTokens]);
+      for (const [thing, { line, tick, state }] of this.lines) {
+        const on = items.has(thing) || tokens.has(thing);
+        const isToken = this.pack.tokens.includes(thing);
+        let note = '';
+        if (!isNew.has(thing)) note = 'Already in your library.';
+        else if (isToken && this.collection === '') note = 'Needs a collection in Atlas.';
+        else if (needed.has(thing)) note = 'Goes with a token you ticked.';
+        tick.checked = on;
+        tick.disabled = note !== '';
+        line.toggleClass('is-off', !on);
+        state.setText(note);
+      }
+      const there = this.pack.items.length - this.newItems.length + this.pack.tokens.length - this.newTokens.length;
+      const open = this.newItems.length + (this.collection === '' ? 0 : this.newTokens.length);
       const notes = [there > 0 ? `${there} already in your library.` : '', this.left > 0 ? `${counted(this.left, 'item')} of the pack could not be read and ${this.left === 1 ? 'is' : 'are'} left out.` : ''];
-      this.count = foot.createSpan({ text: notes.filter((note) => note !== '').join(' '), cls: 'atm-pack__count' });
-      const nothing = fresh.length + tokensToAdd === 0;
-      const go = foot.createEl('button', { text: nothing ? 'Nothing new to add' : `Add ${listed([[fresh.length, 'picture'], [tokensToAdd, 'token']])} to my library`, cls: 'mod-cta', attr: { type: 'button' } });
-      go.disabled = nothing;
-      go.addEventListener('click', () => { go.disabled = true; this.add(); });
+      this.count.setText(notes.filter((note) => note !== '').join(' '));
+      const nothing = items.size + tokens.size === 0;
+      this.go.setText(open === 0 ? 'Nothing new to add' : nothing ? 'Nothing ticked' : `Add ${listed([[items.size, 'picture'], [tokens.size, 'token']])} to my library`);
+      this.go.disabled = nothing;
     }
 
     onClose() {
@@ -308,12 +423,12 @@ module.exports = (obsidian) => {
       const dataOf = (bytes) => bytes.slice().buffer;
       try {
         const good = [];
-        for (const item of this.fresh()) {
-          if (await this.opens(item.bytes, item.extension)) good.push({ item, kind: item.kind, facts: packs.entryFacts(pack, item), data: dataOf(item.bytes), extension: item.extension });
+        for (const item of this.chosenItems()) {
+          if (await this.opens(item.bytes, item.extension)) good.push({ item, kind: item.kind, facts: packs.entryFacts(pack, item, this.extra[item.kind]), data: dataOf(item.bytes), extension: item.extension });
           else console.warn('[ATM] Left out of the pack, not a picture:', item.name);
         }
         const tokens = [];
-        for (const token of this.collection === '' ? [] : this.freshTokens()) {
+        for (const token of this.chosenTokens()) {
           if ((await this.opens(token.source.bytes, token.source.extension)) && (await this.opens(token.finished.bytes, token.finished.extension))) tokens.push(token);
           else console.warn('[ATM] Left out of the pack, not a picture:', token.name);
         }
@@ -326,7 +441,7 @@ module.exports = (obsidian) => {
         }
         added.forEach((entry, at) => { if (good[at].item.key) ids.set(`${good[at].kind}:${good[at].item.key}`, entry.id); });
         const kept = await this.store.importTokens(tokens.map((token) => ({
-          facts: zip.tokenFacts(pack, token, this.collection, ids),
+          facts: zip.tokenFacts(pack, token, this.collection, ids, this.extra.token),
           source: { data: dataOf(token.source.bytes), extension: token.source.extension },
           finished: { data: dataOf(token.finished.bytes), extension: token.finished.extension },
         })), (done) => this.count.setText(`Adding token ${done} of ${tokens.length}…`));
