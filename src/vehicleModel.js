@@ -7,11 +7,16 @@
  *
  * A token here is what Atlas' API lists: `{ id, x, y, rotation, size, assetId }`, x and y in world
  * pixels at the token's middle, rotation in degrees clockwise, size Atlas' multiplier. A vehicle's
- * `shape` is what ATM keeps of its picture: `{ aspect }`, the picture's width over its height.
+ * `shape` is what ATM keeps of its picture: `{ aspect }`, the picture's width over its height, and
+ * where the user painted one a `deck`: the strokes (`brushMask.js`) over the picture that say where
+ * tokens can stand. Without a deck the whole box of the picture carries.
  */
+const brush = require('./brushMask.js');
 
 /** Moves smaller than this, in world pixels or degrees, are no move: a token Atlas already took along is where it should be. */
 const NEAR = 0.01;
+/** The longer side of a painted deck once it is laid out to ask points of it, in cells of that mask. */
+const DECK_SIDE = 256;
 /** The longest side a vehicle may have, in squares. */
 const MAX_SQUARES = 99;
 
@@ -51,10 +56,35 @@ function visibleRect(data, width, height) {
   return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-/** A stored shape; null where it states no usable aspect. */
+/**
+ * A stored shape; null where it states no usable aspect. A deck counts only when something of it
+ * is painted to stand on: strokes that only take away leave the whole picture, as none do.
+ */
 function readShape(value) {
   const aspect = value && typeof value === 'object' ? Number(value.aspect) : NaN;
-  return Number.isFinite(aspect) && aspect > 0 ? { aspect } : null;
+  if (!Number.isFinite(aspect) || aspect <= 0) return null;
+  const deck = brush.readStrokes(value.deck);
+  return deck.some((stroke) => stroke.mode === 'keep') ? { aspect, deck } : { aspect };
+}
+
+/** A painted deck laid out once for each shape: `{ width, height, data }`, a byte a cell, `brush.KEEP` where tokens stand. */
+const laidOut = new WeakMap();
+
+/**
+ * Where a shape's painted deck lies, over its picture; null for a shape with none. What an outline
+ * closes in is deck too, so that going round the hull once is enough.
+ */
+function deckMask(shape) {
+  if (!shape || !shape.deck) return null;
+  let mask = laidOut.get(shape);
+  if (!mask) {
+    const wide = shape.aspect >= 1;
+    const width = wide ? DECK_SIDE : Math.max(1, Math.round(DECK_SIDE * shape.aspect));
+    const height = wide ? Math.max(1, Math.round(DECK_SIDE / shape.aspect)) : DECK_SIDE;
+    mask = { width, height, data: brush.maskOf(shape.deck, width, height, true) };
+    laidOut.set(shape, mask);
+  }
+  return mask;
 }
 
 /**
@@ -64,7 +94,7 @@ function readShape(value) {
 function deckOf(token, shape, cell) {
   const span = cell * (2 * token.size - 1);
   const wide = shape.aspect >= 1;
-  return { x: token.x, y: token.y, width: wide ? span : span * shape.aspect, height: wide ? span / shape.aspect : span, rotation: token.rotation };
+  return { x: token.x, y: token.y, width: wide ? span : span * shape.aspect, height: wide ? span / shape.aspect : span, rotation: token.rotation, mask: deckMask(shape) };
 }
 
 function radians(degrees) {
@@ -75,7 +105,15 @@ function radians(degrees) {
 function onDeck(deck, point) {
   const [dx, dy] = [point.x - deck.x, point.y - deck.y];
   const [cos, sin] = [Math.cos(radians(deck.rotation)), Math.sin(radians(deck.rotation))];
-  return Math.abs(dx * cos + dy * sin) <= deck.width / 2 && Math.abs(dy * cos - dx * sin) <= deck.height / 2;
+  const along = dx * cos + dy * sin;
+  const across = dy * cos - dx * sin;
+  if (Math.abs(along) > deck.width / 2 || Math.abs(across) > deck.height / 2) return false;
+  if (!deck.mask) return true;
+  // The point in the picture as it lies unturned, then in the cell of the painted deck it falls in
+  const { width, height, data } = deck.mask;
+  const column = Math.min(width - 1, Math.floor((along / deck.width + 0.5) * width));
+  const row = Math.min(height - 1, Math.floor((across / deck.height + 0.5) * height));
+  return data[row * width + column] === brush.KEEP;
 }
 
 /** A turn in degrees from 0 below 360. */
@@ -172,4 +210,4 @@ function carry(before, after, shapes, cell, crews) {
   return [...moves.values()];
 }
 
-module.exports = { MAX_SQUARES, sizeOf, squaresOf, squaresIn, visibleRect, readShape, deckOf, onDeck, turned, vehiclesAmong, posedApart, movedVehicles, stirred, crewOf, carry };
+module.exports = { MAX_SQUARES, sizeOf, squaresOf, squaresIn, visibleRect, readShape, deckMask, deckOf, onDeck, turned, vehiclesAmong, posedApart, movedVehicles, stirred, crewOf, carry };

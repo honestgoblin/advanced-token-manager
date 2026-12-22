@@ -149,3 +149,41 @@ describe('cutting a picture to what it shows', () => {
     expect(vehicles.visibleRect(new Uint8ClampedArray(width * height * 4), width, height)).toBeNull();
   });
 });
+
+describe('a painted deck', () => {
+  // A ship three times as long as wide, 30 squares long, lying east to west at (1000, 500): its picture's box is 2100 by 700
+  const hull = { mode: 'keep', size: 0.3, points: [0.2, 0.5, 0.8, 0.5] };
+  const painted = vehicles.readShape({ aspect: 3, deck: [hull] })!;
+  const aboard = (shape: unknown, at: Piece, rotation = 0): boolean => vehicles.crewOf(ship(1000, 500, rotation), [at], shape, CELL).has(at.id);
+
+  it('carries who stands on what was painted, and nobody on the rest of the picture', () => {
+    expect(aboard(painted, piece('mate', 1000, 500))).toBe(true);
+    expect(aboard(painted, piece('mate', 1500, 540))).toBe(true);
+    // Under a sail arm, inside the picture's box and off the painted hull
+    expect(aboard(painted, piece('swimmer', 1000, 800))).toBe(false);
+    expect(aboard(painted, piece('swimmer', 1950, 500))).toBe(false);
+    expect(aboard(vehicles.readShape({ aspect: 3 }), piece('swimmer', 1000, 800))).toBe(true);
+  });
+
+  it('turns with the ship', () => {
+    expect(aboard(painted, piece('mate', 1000, 1000), 90)).toBe(true);
+    expect(aboard(painted, piece('swimmer', 1300, 500), 90)).toBe(false);
+  });
+
+  it('takes what an outline closes in for deck, and leaves out what was erased', () => {
+    const ring = { mode: 'keep', size: 0.05, points: [0.3, 0.3, 0.7, 0.3, 0.7, 0.7, 0.3, 0.7, 0.3, 0.3] };
+    const hatch = { mode: 'remove', size: 0.2, points: [0.5, 0.5, 0.5, 0.5] };
+    const outlined = vehicles.readShape({ aspect: 3, deck: [ring] });
+    const withHatch = vehicles.readShape({ aspect: 3, deck: [ring, hatch] });
+    expect(aboard(outlined, piece('mate', 1000, 500))).toBe(true);
+    expect(aboard(outlined, piece('swimmer', 300, 500))).toBe(false);
+    expect(aboard(withHatch, piece('mate', 1000, 500))).toBe(false);
+    expect(aboard(withHatch, piece('mate', 1300, 500))).toBe(true);
+  });
+
+  it('is no deck when nothing was painted to stand on: the whole picture carries', () => {
+    expect(vehicles.readShape({ aspect: 3, deck: [] })).toEqual({ aspect: 3 });
+    expect(vehicles.readShape({ aspect: 3, deck: [{ mode: 'remove', size: 0.2, points: [0.5, 0.5, 0.6, 0.5] }] })).toEqual({ aspect: 3 });
+    expect(vehicles.readShape({ aspect: 3, deck: 'port' })).toEqual({ aspect: 3 });
+  });
+});

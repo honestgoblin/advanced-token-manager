@@ -1,9 +1,14 @@
 # Vehicles: notes for later
 
-Things asked for after vehicles were tried at the table. Nothing here is built. Each note says
-who asked, when, and what is known so far.
+Things asked for after vehicles were tried at the table. Each note says who asked, when, what is
+known so far, and whether it is built.
 
 ## 1. Paint the deck: where tokens can stand, apart from the picture's size
+
+**Built on 2026-12-22**, in the vehicle window (`src/vehicles.js` `MakeVehicle`): the strokes are kept
+as `vehicle.deck` beside `aspect`, and `deckMask` and `onDeck` in `src/vehicleModel.js` ask them. A
+deck starts as nothing painted, which means the whole picture; no rectangle tool was added. Not yet
+tried on a map in Obsidian.
 
 Asked by Ryan on 2026-12-22, after trying vehicles in the Campaign Vault.
 
@@ -27,6 +32,9 @@ Asked by Ryan on 2026-12-22, after trying vehicles in the Campaign Vault.
   is built.
 
 ## 2. Show the picture before asking how long it is
+
+**Built on 2026-12-22**, with note 1: the picture stands above the length, under a grid of that many
+squares.
 
 Asked by Ryan on 2026-12-22.
 

@@ -11,6 +11,7 @@
 const model = require('./vehicleModel.js');
 const compose = require('./compose.js');
 const { readRecipe } = require('./recipe.js');
+const brush = require('./brushMask.js');
 
 /** The longest side of a vehicle's stored picture: a galleon at 70 pixels a square is some 2,200. */
 const MAX_SIDE = 4096;
@@ -18,6 +19,15 @@ const QUALITY = 0.9;
 /** Pixels a square on the battle maps most art is drawn for. */
 const USUAL_SQUARE = 70;
 const PICTURE_TYPES = 'image/png,image/webp,image/jpeg';
+/** The most room the picture takes in the window, in pixels. */
+const SHEET_WIDTH = 720;
+const SHEET_HEIGHT = 380;
+/** The brush's width as a share of the picture's shorter side: from a plank to most of the beam. */
+const BRUSH_MIN = 0.03;
+const BRUSH_MAX = 0.3;
+/** The painted deck over the picture, as red, green, blue and opacity. */
+const DECK_TINT = [40, 190, 90, 120];
+const GRID_INK = 'rgba(255, 255, 255, 0.55)';
 /** A vehicle that has not moved for this long, in milliseconds, is at rest: its next move is a new one, with the crew that stands on it then. */
 const AT_REST = 600;
 /** The journeys remembered of each vehicle, to tell an undo of one. */
@@ -29,10 +39,10 @@ function atlasApi(app) {
   return atlas && atlas.api ? atlas.api : null;
 }
 
-/** Whether this Atlas can keep a token under the others and tell enough of the tokens to carry them. */
 /** What ATM's settings say about the feature, and the API functions it asks for (`xtm.js`). */
 const FEATURE = { name: 'Vehicles', about: 'A token that lies under the others and carries the tokens that stand on it: a ship, a boat, a cart.', needs: ['tokens.setFloor', 'tokens.list', 'tokens.onChange', 'tokens.place', 'tokens.cellSize'] };
 
+/** Whether this Atlas can keep a token under the others and tell enough of the tokens to carry them. */
 function canCarry(api) {
   const tokens = api && api.tokens;
   return Boolean(tokens) && FEATURE.needs.every((path) => typeof tokens[path.slice('tokens.'.length)] === 'function');
@@ -188,39 +198,68 @@ function startCarrying(plugin, allowed = () => true) {
 module.exports = (obsidian) => {
   const { Modal, Setting, Notice } = obsidian;
 
-  /** Makes a vehicle token from a picture: `start` names one in the vault (`path`), or none, and the window asks for a file. */
+  /**
+   * Makes a vehicle token from a picture: `start` names one in the vault (`path`), or none, and the
+   * window asks for a file. With `start.recipe`, a vehicle made here before, it changes that one: its
+   * picture, its length and its deck, and the token stays the token it was.
+   *
+   * The picture is shown under a grid of as many squares as the length says, and a brush paints the
+   * deck over it: where tokens can stand. A ship's sails and bowsprit reach past its hull, and a token
+   * in the water under them is not aboard.
+   */
   class MakeVehicle extends Modal {
     constructor(app, store, start) {
       super(app);
       this.store = store;
       this.start = start || {};
+      this.editing = this.start.recipe || null;
       this.facts = { name: '', collection: store.lastCollection || '', squares: 1 };
       this.picture = null;
+      this.bitmap = null;
+      /** The picture's bytes and kind where it is not yet among ATM's sources; null while the vehicle keeps the source it has. */
       this.source = null;
+      this.strokes = [];
+      this.mode = 'keep';
+      this.size = 0.2;
+      this.painting = null;
+      this.queued = false;
     }
 
     async onOpen() {
-      this.setTitle('Make a vehicle (experimental)');
+      this.setTitle(this.editing ? 'Change a vehicle (experimental)' : 'Make a vehicle (experimental)');
       this.modalEl.addClass('atm-vehicle');
       this.collections = await this.store.collections();
+      if (this.editing) {
+        const path = this.editing.source;
+        await this.take(await this.store.bytes(path), path.slice(path.lastIndexOf('/') + 1));
+        this.source = null;
+        this.facts = { name: this.editing.name, collection: this.editing.collection, squares: model.squaresOf(this.editing.size) };
+        this.strokes = brush.readStrokes(this.editing.vehicle && this.editing.vehicle.deck);
+      } else if (this.start.path) await this.take(await this.store.bytes(this.start.path), this.start.path.slice(this.start.path.lastIndexOf('/') + 1));
       if (!this.collections.includes(this.facts.collection)) this.facts.collection = this.collections[0] || '';
-      if (this.start.path) await this.take(await this.store.bytes(this.start.path), this.start.path.slice(this.start.path.lastIndexOf('/') + 1));
       this.draw();
     }
 
     onClose() {
+      if (this.bitmap && this.bitmap.close) this.bitmap.close();
+      this.bitmap = null;
       this.contentEl.empty();
     }
 
-    /** Takes a picture's bytes: cuts it to what it shows and suggests its name and its length. */
+    /** Takes a picture's bytes: cuts it to what it shows and suggests its name and its length. A deck painted over another picture is gone. */
     async take(bytes, fileName) {
       try {
-        this.picture = await vehiclePicture(bytes);
+        const picture = await vehiclePicture(bytes);
+        const bitmap = await createImageBitmap(new Blob([picture.data]));
+        if (this.bitmap && this.bitmap.close) this.bitmap.close();
+        this.picture = picture;
+        this.bitmap = bitmap;
         this.source = { bytes, extension: (fileName.match(/\.([^.]+)$/) || ['', 'png'])[1].toLowerCase() };
         this.facts.name = nameFrom(fileName);
-        this.facts.squares = model.squaresIn(this.picture.width, this.picture.height, USUAL_SQUARE);
+        this.facts.squares = model.squaresIn(picture.width, picture.height, USUAL_SQUARE);
+        this.strokes = [];
       } catch (error) {
-        this.picture = null;
+        if (!this.picture) this.bitmap = null;
         new Notice(`ATM: this picture cannot be made a vehicle (${error.message}).`);
       }
     }
@@ -228,21 +267,136 @@ module.exports = (obsidian) => {
     draw() {
       const host = this.contentEl;
       host.empty();
-      host.createEl('p', { text: 'A vehicle is a token that lies under the other tokens: a ship, a boat, a raft, a cart. Tokens that stand on it move and turn with it; drag one off its edge and it stays behind. Use a picture seen from above with nothing around the vehicle (a transparent background).' });
+      this.canvas = null;
+      host.createEl('p', { text: 'A vehicle is a token that lies under the other tokens: a ship, a boat, a raft, a cart. Tokens that stand on it move with it; drag one off its edge and it stays behind. Use a picture seen from above with nothing around the vehicle (a transparent background).' });
       new Setting(host).setName('Picture').setDesc(this.picture ? `${this.picture.width} × ${this.picture.height} pixels once the empty margins are cut off.` : 'A PNG or WebP with a transparent background.').addButton((button) => button.setButtonText(this.picture ? 'Choose another…' : 'Choose a picture…').onClick(() => this.choose()));
       if (!this.picture) return;
+
+      const sheet = host.createDiv({ cls: 'atm-vehicle__sheet' });
+      const canvas = sheet.createEl('canvas', { cls: 'atm-vehicle__canvas', attr: { 'aria-label': 'The vehicle under a grid of its squares. Paint over it where tokens can stand.' } });
+      const scale = Math.min(SHEET_WIDTH / this.picture.width, SHEET_HEIGHT / this.picture.height);
+      canvas.width = Math.max(1, Math.round(this.picture.width * scale));
+      canvas.height = Math.max(1, Math.round(this.picture.height * scale));
+      this.canvas = canvas;
+      canvas.addEventListener('pointerdown', (event) => this.press(event));
+      canvas.addEventListener('pointermove', (event) => this.drag(event));
+      for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, (event) => this.lift(event));
+
+      new Setting(host).setName('Length in squares').setDesc(`How many squares of the map its longer side spans, from 1 to ${model.MAX_SQUARES}. The grid over the picture shows them: change the number until the squares fit the vehicle.`).addText((text) => {
+        text.inputEl.type = 'number';
+        text.inputEl.min = '1';
+        text.inputEl.max = String(model.MAX_SQUARES);
+        text.setValue(String(this.facts.squares)).onChange((value) => { this.facts.squares = Number(value); this.paint(); });
+      });
+
+      this.deckNote = null;
+      const deck = new Setting(host).setName('Deck').setDesc('');
+      this.deckNote = deck.descEl;
+      const tools = deck.controlEl.createDiv({ cls: 'atm-vehicle__tools', attr: { role: 'group', 'aria-label': 'Deck brush' } });
+      const modes = {};
+      const choose = (mode) => {
+        this.mode = mode;
+        for (const [name, button] of Object.entries(modes)) { button.toggleClass('is-active', name === mode); button.setAttribute('aria-pressed', String(name === mode)); }
+      };
+      for (const [mode, label, title] of [['keep', 'Paint deck', 'Paint where tokens can stand. An outline that closes is filled.'], ['remove', 'Erase', 'Paint over a part of the deck to take it away: a hatch, a mast, the water inside a ring.']]) {
+        modes[mode] = tools.createEl('button', { text: label, attr: { type: 'button', title, 'data-mode': mode } });
+        modes[mode].addEventListener('click', () => choose(mode));
+      }
+      choose(this.mode);
+      tools.createEl('button', { text: 'Undo', attr: { type: 'button', title: 'Take back the last stroke.' } }).addEventListener('click', () => { this.strokes = this.strokes.slice(0, -1); this.paint(); });
+      tools.createEl('button', { text: 'Clear', attr: { type: 'button', title: 'Take the painted deck away: the whole picture carries again.' } }).addEventListener('click', () => { this.strokes = []; this.paint(); });
+      new Setting(host).setName('Brush width').addSlider((slider) => slider.setLimits(BRUSH_MIN, BRUSH_MAX, 0.01).setValue(this.size).onChange((value) => { this.size = value; }));
+
       new Setting(host).setName('Name').addText((text) => text.setValue(this.facts.name).onChange((value) => { this.facts.name = value; }));
       new Setting(host).setName('Collection').setDesc('The Atlas collection the token goes into.').addDropdown((dropdown) => {
         for (const name of this.collections) dropdown.addOption(name, name);
         dropdown.setValue(this.facts.collection).onChange((value) => { this.facts.collection = value; });
       });
-      new Setting(host).setName('Length in squares').setDesc(`How many squares of the map its longer side spans, from 1 to ${model.MAX_SQUARES}. Suggested from the picture at ${USUAL_SQUARE} pixels a square.`).addText((text) => {
-        text.inputEl.type = 'number';
-        text.inputEl.min = '1';
-        text.inputEl.max = String(model.MAX_SQUARES);
-        text.setValue(String(this.facts.squares)).onChange((value) => { this.facts.squares = Number(value); });
-      });
-      new Setting(host).addButton((button) => button.setButtonText('Make vehicle').setCta().onClick(() => this.make(button)));
+      new Setting(host).addButton((button) => button.setButtonText(this.editing ? 'Save vehicle' : 'Make vehicle').setCta().onClick(() => this.make(button)));
+      this.paint();
+    }
+
+    /** The strokes that count: those kept and the one being painted. */
+    shown() {
+      const live = this.painting && this.painting.points.length >= 2 ? brush.strokeOf(this.painting.mode, this.painting.size, this.painting.points) : null;
+      return live ? [...this.strokes, live] : this.strokes;
+    }
+
+    /** Draws the picture, the deck over it and the grid of its squares. */
+    paint() {
+      this.queued = false;
+      const canvas = this.canvas;
+      if (!canvas || !this.bitmap) return;
+      const context = canvas.getContext('2d');
+      const { width, height } = canvas;
+      context.clearRect(0, 0, width, height);
+      context.drawImage(this.bitmap, 0, 0, width, height);
+      const strokes = this.shown();
+      const painted = strokes.some((stroke) => stroke.mode === 'keep');
+      if (painted) {
+        const mask = brush.maskOf(strokes, width, height, true);
+        const tint = context.createImageData(width, height);
+        for (let at = 0; at < mask.length; at++) {
+          if (mask[at] !== brush.KEEP) continue;
+          tint.data.set(DECK_TINT, at * 4);
+        }
+        const over = compose.canvasOf(width, height);
+        over.context.putImageData(tint, 0, 0);
+        context.drawImage(over.canvas, 0, 0);
+      }
+      const squares = Math.max(1, Math.min(model.MAX_SQUARES, Math.round(Number(this.facts.squares) || 1)));
+      const cell = Math.max(width, height) / squares;
+      // The token's middle lies in a square's middle for an odd count and on a corner for an even one, along both sides
+      const first = squares % 2 === 1 ? cell / 2 : 0;
+      context.save();
+      context.lineWidth = 1;
+      context.strokeStyle = GRID_INK;
+      context.beginPath();
+      for (const [middle, extent, line] of [[width / 2, width, (at) => { context.moveTo(at, 0); context.lineTo(at, height); }], [height / 2, height, (at) => { context.moveTo(0, at); context.lineTo(width, at); }]]) {
+        for (let step = first; middle + step <= extent + 0.5; step += cell) {
+          line(Math.round(middle + step) + 0.5);
+          if (step > 0) line(Math.round(middle - step) + 0.5);
+        }
+      }
+      context.stroke();
+      context.restore();
+      if (this.deckNote) this.deckNote.setText(painted ? 'Tokens stand on what is painted green. The rest of the picture, a sail or a bowsprit over the water, carries nobody.' : 'Nothing is painted: tokens stand anywhere on the picture. Paint the deck, or go round the hull once, to leave out sails and whatever else hangs over the water.');
+    }
+
+    /** Paints again at the next frame, however many points came in meanwhile. */
+    later() {
+      if (this.queued) return;
+      this.queued = true;
+      window.requestAnimationFrame(() => this.paint());
+    }
+
+    /** A pointer's place as shares of the picture. */
+    shareOf(event) {
+      const box = this.canvas.getBoundingClientRect();
+      return [Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)), Math.min(1, Math.max(0, (event.clientY - box.top) / box.height))];
+    }
+
+    press(event) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      if (this.canvas.setPointerCapture) { try { this.canvas.setPointerCapture(event.pointerId); } catch { /* a pointer that is gone needs no capture */ } }
+      this.painting = { mode: this.mode, size: this.size, points: this.shareOf(event) };
+      this.later();
+    }
+
+    drag(event) {
+      if (!this.painting) return;
+      this.painting.points.push(...this.shareOf(event));
+      this.later();
+    }
+
+    lift(event) {
+      if (!this.painting) return;
+      this.painting.points.push(...this.shareOf(event));
+      const stroke = brush.strokeOf(this.painting.mode, this.painting.size, this.painting.points);
+      this.painting = null;
+      if (stroke) this.strokes = [...this.strokes, stroke].slice(-brush.MAX_STROKES);
+      this.paint();
     }
 
     choose() {
@@ -260,10 +414,12 @@ module.exports = (obsidian) => {
       button.setDisabled(true);
       try {
         const name = this.facts.name.trim() || 'Vehicle';
-        const source = await this.store.keepSource(name, this.source.bytes, this.source.extension);
-        const recipe = readRecipe({ name, collection: this.facts.collection, size: model.sizeOf(this.facts.squares), source, vehicle: { aspect: this.picture.width / this.picture.height } });
+        const source = this.source ? await this.store.keepSource(name, this.source.bytes, this.source.extension) : this.editing.source;
+        // A vehicle that is changed stays the token it was, with its tags, its folder and its statblock
+        const kept = this.editing || {};
+        const recipe = readRecipe({ ...kept, name, collection: this.facts.collection, size: model.sizeOf(this.facts.squares), source, vehicle: { aspect: this.picture.width / this.picture.height, deck: this.strokes } });
         await this.store.saveToken(recipe, this.picture.data, this.picture.extension);
-        new Notice(`ATM: "${name}" is in Atlas' collection "${this.facts.collection}". Place it on a map from Atlas' asset manager, or with the map pin on its row in ATM's panel.`, 10000);
+        new Notice(this.editing ? `ATM: "${name}" is saved. Vehicles of it on a map that is open carry by the new deck from their next move.` : `ATM: "${name}" is in Atlas' collection "${this.facts.collection}". Place it on a map from Atlas' asset manager, or with the map pin on its row in ATM's panel.`, 10000);
         this.close();
       } catch (error) {
         console.error('[ATM] Could not make the vehicle', error);

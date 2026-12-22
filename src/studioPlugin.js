@@ -33,7 +33,8 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   const tokenIntake = makeTokenIntake(obsidian, Studio);
 
   plugin.store = new Store(plugin);
-  plugin.openStudio = (start) => new Studio(plugin.app, plugin.store, start).open();
+  // A vehicle is no round token: the studio would lay it out as one, so it opens in its own window (`vehicles.js`)
+  plugin.openStudio = (start) => (start && start.recipe && start.recipe.vehicle ? new parts.MakeVehicle(plugin.app, plugin.store, { recipe: start.recipe }) : new Studio(plugin.app, plugin.store, start)).open();
   plugin.openPanel = async () => {
     const { workspace } = plugin.app;
     let leaf = workspace.getLeavesOfType(makePanel.VIEW)[0];
