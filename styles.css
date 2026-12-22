@@ -785,7 +785,7 @@
   margin: var(--size-2-2) 0 var(--size-4-2);
 }
 
-/* The brush's two colours, as they mark the picture. */
+/* The brush's two colors, as they mark the picture. */
 .atm-mask__tools [data-mode]::before {
   display: inline-block;
   width: 0.7em;
@@ -826,7 +826,7 @@
 
 /* As tall as the window allows, so that the whole picture shows; zoomed in, it scrolls. */
 .atm-mask__well {
-  /* The picture is centred by its own margins: centred by the well, a zoomed picture's top and left could not be scrolled to */
+  /* The picture is centered by its own margins: centered by the well, a zoomed picture's top and left could not be scrolled to */
   display: flex;
   flex: 1 1 320px;
   box-sizing: border-box;
@@ -1033,4 +1033,38 @@
   margin-left: var(--size-2-3);
   opacity: 0.6;
   font-size: var(--font-ui-smaller);
+}
+
+/* Status rings (experimental): the window of colors */
+.atm-status-ring__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+.atm-status-ring__color {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 6px solid var(--atm-ring-color);
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--background-modifier-border), inset 0 0 0 1px var(--background-modifier-border);
+  cursor: pointer;
+}
+
+.atm-status-ring__color.is-on {
+  background: var(--atm-ring-color);
+}
+
+.atm-status-ring__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.atm-status-ring__more .mod-warning {
+  margin-left: auto;
 }

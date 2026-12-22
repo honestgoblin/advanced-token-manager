@@ -55,7 +55,7 @@ module.exports = (obsidian) => {
         host.createEl('p', { text: 'That folder holds no PNG, WebP or JPG picture.' });
         return;
       }
-      host.createEl('p', { text: 'Every ticked picture goes into your frame or backdrop library with the name and tags it has here. A frame\'s opening and whether it takes a colour are measured for you, and can be changed in the library afterwards.', cls: 'atm-pack__lead' });
+      host.createEl('p', { text: 'Every ticked picture goes into your frame or backdrop library with the name and tags it has here. A frame\'s opening and whether it takes a color are measured for you, and can be changed in the library afterwards.', cls: 'atm-pack__lead' });
       if (this.more > 0) host.createEl('p', { text: `The folder holds ${counted(this.more, 'more picture')} than ATM takes in one go (${intake.MOST}). Add these, then choose the folder again for the rest.`, cls: 'atm-pack__lead' });
       new Setting(host).setName('These are').setDesc('The library every picture goes to. One row can still be set apart below.').addDropdown((dropdown) => {
         for (const [kind, label] of KINDS) dropdown.addOption(kind, `${label}s`);

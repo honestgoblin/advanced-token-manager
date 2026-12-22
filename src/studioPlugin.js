@@ -1,7 +1,7 @@
 /*
  * Puts the token studio into Obsidian: the ways in (ribbon icon, commands, an image's menu in the
  * file list, the picker of Atlas' tokens) and the side panel, and the commands that add a folder of
- * frames or backdrops and share tokens, frames and backdrops as a pack. Only vehicles (`vehicles.js`) need Atlas' plugin API; the studio writes the files Atlas reads.
+ * frames or backdrops and share tokens, frames and backdrops as a pack. Only the XTM features (`xtm.js`), which are off unless switched on in ATM's settings, need Atlas' plugin API; the studio writes the files Atlas reads.
  */
 const makeStore = require('./store.js');
 const makeGrid = require('./libraryGrid.js');
@@ -17,13 +17,15 @@ const makeMask = require('./maskEditor.js');
 const steps = require('./studioSteps.js');
 const moving = require('./moving.js');
 const atlas = require('./atlasFiles.js');
+const makeStatusRings = require('./statusRings.js');
+const makeXtm = require('./xtm.js');
 const makeVehicles = require('./vehicles.js');
 
 const PICTURE_FILE = /\.(png|jpe?g|webp|gif|webm|mp4)$/i;
 const ICON = 'circle-user-round';
 
 module.exports = async function install(plugin, obsidian, CutoutEditor) {
-  const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), ...makeIntake(obsidian), ...makeConvert(obsidian), ...makeMask(obsidian), ...makeVehicles(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
+  const parts = { ...makeGrid(obsidian), ...makeTokens(obsidian), ...makePacks(obsidian), ...makeIntake(obsidian), ...makeConvert(obsidian), ...makeMask(obsidian), ...makeStatusRings(obsidian), ...makeVehicles(obsidian), CutoutEditor, steps: steps.steps, noteFor: steps.noteFor, firstFrame: moving.firstFrame, player: moving.player, record: moving.record };
   Object.assign(parts, makePackLink(obsidian, parts));
   const Store = makeStore(obsidian);
   const Studio = makeStudio(obsidian, parts);
@@ -62,10 +64,23 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
     new obsidian.Notice(`ATM: took Atlas' ring off ${result.tokens} placed token${result.tokens === 1 ? '' : 's'} in ${result.maps} map${result.maps === 1 ? '' : 's'}.${result.open.length > 0 ? ` Still open, and so left as they are: ${names}. Close them and run this again.` : ''}`, result.open.length > 0 ? 0 : undefined);
   };
 
-  // Vehicles are offered only where Atlas' API can keep a token under the others (`vehicles.js`)
-  const carrier = makeVehicles.startCarrying(plugin);
+  // XTM features are off until switched on in the settings (`xtm.js`), and each asks Atlas for its own functions
+  const xtm = await makeXtm.start(plugin, [makeStatusRings.FEATURE, makeVehicles.FEATURE]);
+  plugin.xtm = xtm;
+  plugin.addSettingTab(new (makeXtm(obsidian).Settings)(plugin.app, plugin, xtm));
+  // Status rings: the row is in Atlas' own token menu (`statusRings.js`)
+  const marker = await makeStatusRings.start(plugin, (ids, names) => new parts.StatusRing(plugin.app, marker, ids, names).open(), xtm.on);
+  plugin.statusRings = marker;
+  xtm.onChange(marker.attach);
+  // Vehicles: offered only where Atlas' API can keep a token under the others (`vehicles.js`)
+  const carrier = makeVehicles.startCarrying(plugin, xtm.on);
   plugin.canMakeVehicles = () => carrier.ready();
   plugin.makeVehicle = (start) => new parts.MakeVehicle(plugin.app, plugin.store, start).open();
+  // The panel's button for it comes and goes with the setting
+  xtm.onChange(() => {
+    carrier.attach();
+    for (const leaf of plugin.app.workspace.getLeavesOfType(makePanel.VIEW)) if (leaf.view instanceof Panel) leaf.view.draw();
+  });
 
   plugin.registerView(makePanel.VIEW, (leaf) => new Panel(leaf, plugin));
   plugin.addRibbonIcon(ICON, 'New token in Advanced Token Manager', () => plugin.openStudio());
@@ -80,6 +95,11 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   plugin.addCommand({ id: 'export-pack', name: 'Export a pack of tokens, frames and backdrops', callback: () => new parts.PackExport(plugin.app, plugin.store).open() });
   plugin.addCommand({ id: 'import-pack', name: 'Import a pack of tokens, frames and backdrops', callback: () => parts.choosePack(plugin.app, plugin.store, activeDocument.body) });
   plugin.addCommand({ id: 'import-pack-link', name: 'Import a pack from a link', callback: () => new parts.PackLink(plugin.app, plugin.store).open() });
+  plugin.addCommand({ id: 'status-rings-off', name: 'Take the status ring off every token (experimental)', checkCallback: (checking) => {
+    if (!marker.ready() || marker.count() === 0) return false;
+    if (!checking) marker.clear().then(() => new obsidian.Notice('ATM: took every status ring off.'));
+    return true;
+  } });
   plugin.addCommand({ id: 'make-vehicle', name: 'Make a vehicle from a picture (experimental)', checkCallback: (checking) => {
     if (!plugin.canMakeVehicles()) return false;
     if (!checking) plugin.makeVehicle();

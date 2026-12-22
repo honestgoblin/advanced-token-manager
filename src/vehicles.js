@@ -30,9 +30,12 @@ function atlasApi(app) {
 }
 
 /** Whether this Atlas can keep a token under the others and tell enough of the tokens to carry them. */
+/** What ATM's settings say about the feature, and the API functions it asks for (`xtm.js`). */
+const FEATURE = { name: 'Vehicles', about: 'A token that lies under the others and carries the tokens that stand on it: a ship, a boat, a cart.', needs: ['tokens.setFloor', 'tokens.list', 'tokens.onChange', 'tokens.place', 'tokens.cellSize'] };
+
 function canCarry(api) {
   const tokens = api && api.tokens;
-  return Boolean(tokens) && ['setFloor', 'list', 'onChange', 'place', 'cellSize'].every((name) => typeof tokens[name] === 'function');
+  return Boolean(tokens) && FEATURE.needs.every((path) => typeof tokens[path.slice('tokens.'.length)] === 'function');
 }
 
 /**
@@ -77,7 +80,7 @@ function nameFrom(fileName) {
  * A vehicle is laid on the floor once, when it comes onto the map (or the map comes up): a token
  * the user took off the floor again, or an undo of the laying, is left alone.
  */
-function startCarrying(plugin) {
+function startCarrying(plugin, allowed = () => true) {
   let api = null;
   let off = null;
   let before = [];
@@ -160,13 +163,14 @@ function startCarrying(plugin) {
     queued = true;
     queueMicrotask(tick);
   };
-  /** Atlas may start after ATM, and may be switched off and on: the carrier listens to the API that is there now. */
+  /** Atlas may start after ATM, and may be switched off and on, and so may XTM features (`allowed`): the carrier listens to the API that is there now, or to none. */
   const attach = () => {
-    const current = atlasApi(plugin.app);
-    if (current === api) return;
+    const current = allowed() ? atlasApi(plugin.app) : null;
+    const usable = canCarry(current) ? current : null;
+    if (usable === api) return;
     if (off) off();
     off = null;
-    api = canCarry(current) ? current : null;
+    api = usable;
     before = [];
     crews.clear();
     journeys.clear();
@@ -272,4 +276,4 @@ module.exports = (obsidian) => {
   return { MakeVehicle };
 };
 
-Object.assign(module.exports, { atlasApi, canCarry, vehiclePicture, startCarrying });
+Object.assign(module.exports, { FEATURE, atlasApi, canCarry, vehiclePicture, startCarrying });

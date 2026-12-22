@@ -27,7 +27,7 @@ function pixelsOf(picture, width, height) {
   return context.getImageData(0, 0, width, height);
 }
 
-/** A frame picture in a colour, where it takes one. */
+/** A frame picture in a color, where it takes one. */
 function tintedFrame(picture, color) {
   const { canvas, context } = canvasOf(picture.width, picture.height);
   context.drawImage(picture, 0, 0);

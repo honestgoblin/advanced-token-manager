@@ -12,9 +12,9 @@ Advanced Token Manager (ATM) is a companion plugin. It needs Atlas VTT installed
 
 - **Picture.** Drop a picture, choose a file, or right-click an image in your vault. PNG, JPEG, WebP, GIF, WebM and MP4.
 - **Background.** Take a plain background off a picture, or lay a backdrop from your own library behind see-through art. "Remove the background" opens a window that shows what ATM found: the background in red, the subject in blue. Where it got that wrong, paint over the picture with a brush: green keeps a part and locks it, so that nothing takes it and removal stops there; red removes. A green outline that closes is filled. A preview shows the result on a light or a dark ground. The settings and strokes are kept with the token, so they are there when you edit it. A picture that is see-through already, or whose background is not plain, gets the brush alone: ATM takes nothing off by itself. Paint green over the figure or draw round it, and everything else comes off, whatever the background; or paint red over a single part that should go.
-- **Frame.** Pick a frame from your library. Add your own frames with a name and tags, star your favourites, and give a grey frame any colour. Seven frames come with ATM.
+- **Frame.** Pick a frame from your library. Add your own frames with a name and tags, star your favorites, and give a gray frame any color. Seven frames come with ATM.
 - **Cutout.** Optional: mark which part of the figure rises over the frame. "Plot lines" puts corners around a simple area; "Brush" paints a detailed one, such as hair or a wing.
-- **Templates.** Keep a frame, its colour and a backdrop under a name, such as "Standard Monster" or "Moon Tribe", from "Template options" on the Finish step. Switch on "Use template" on the Picture step to give the next token that look; you can still change it, and write the change back into the template or save it as a new one.
+- **Templates.** Keep a frame, its color and a backdrop under a name, such as "Standard Monster" or "Moon Tribe", from "Template options" on the Finish step. Switch on "Use template" on the Picture step to give the next token that look; you can still change it, and write the change back into the template or save it as a new one.
 - **Finish.** Name, size, tags, folder, collection, and whether the token is a player character. The tags are Atlas' own: pick from the ones the collection has in Atlas' asset manager, and the token is listed under them there. A tag you type that the collection lacks stays on the token, and Atlas lists the token under it once you make a tag of that name in the asset manager. The token appears in Atlas' asset manager a moment later.
 - **Statblock.** Also on the Finish step: link one of the vault's statblock notes, and Atlas gives the token that statblock when you place it. Editing a token shows the statblock it links, also one linked in Atlas, to change or remove. Tokens already on a map keep what they have; for those, link in Atlas' asset manager.
 - **Place.** "Create and find in Atlas" creates the token, copies its name and tells you where it is in Atlas' asset manager. Placing it on the map is one paste and one click there: Atlas gives other plugins no way to place a token.
@@ -40,9 +40,9 @@ Click the ribbon icon, or run **New token in the studio** from the command palet
 
 ## Sharing a pack
 
-- **Make one.** "Export a pack…" in the side panel. Choose tokens, frames and backdrops by hand, by search, or by switching on a tag and pressing "Choose all shown". Give the pack a name, your name and a licence, and save the zip.
+- **Make one.** "Export a pack…" in the side panel. Choose tokens, frames and backdrops by hand, by search, or by switching on a tag and pressing "Choose all shown". Give the pack a name, your name and a license, and save the zip.
 - **What a token brings.** The finished token, the picture it was made from, its studio settings, and the frame and backdrop it uses. That is what lets others change it, and it means the original art is in the pack.
-- **Add one.** "Import a pack…", or drop the zip on the side panel. "Import from a link…" downloads a pack from a pasted Dropbox or Google Drive share link, or from the address of the file. ATM shows what the pack holds, who made it and under which licence before anything is added. Tokens go into the Atlas collection you choose; what you already have from that pack is left out.
+- **Add one.** "Import a pack…", or drop the zip on the side panel. "Import from a link…" downloads a pack from a pasted Dropbox or Google Drive share link, or from the address of the file. ATM shows what the pack holds, who made it and under which license before anything is added. Tokens go into the Atlas collection you choose; what you already have from that pack is left out.
 - **By hand.** A pack is an ordinary zip: `atmpack.json` beside `frames/`, `backdrops/` and `tokens/`. Open one ATM made to see the form.
 
 ## Where your files are
@@ -57,6 +57,10 @@ ATM writes Atlas' token files itself. Should a later Atlas change how it stores 
 
 Tested with Atlas VTT 0.23.0. ATM uses only the files Atlas keeps its tokens in, never Atlas' inner workings, and those files are read the same way in 0.22.1 and 0.23.0. What Atlas' plugin API would have to offer for ATM to do more is collected in [docs/atlas-requests.md](docs/atlas-requests.md).
 
+## Experimental features (XTM)
+
+Some features of ATM are experiments that need functions Atlas' plugin API does not have in any release yet. They are called XTM features and say "(experimental)" wherever they appear. They are off unless you switch on "Experimental: XTM features" in ATM's settings, and with Atlas as the community plugins install it, switching it on changes nothing: ATM asks Atlas for each function and offers a feature only where they are all there. The settings list the XTM features and what your Atlas lacks for each, and [docs/xtm.md](docs/xtm.md) says what each one waits for.
+
 ## Privacy
 
 ATM works offline. It makes no network request, has no telemetry and needs no account. A pack is a file you hand on yourself: to share one by link, upload the zip where you like and link to it.
@@ -65,7 +69,7 @@ ATM works offline. It makes no network request, has no telemetry and needs no ac
 
 - Desktop only.
 - A cutout stays inside the token's square, so a token with a cutout has a smaller frame than one without.
-- A token's colour is part of its picture. To change it, edit the token in ATM.
+- A token's color is part of its picture. To change it, edit the token in ATM.
 - A still that becomes a token with no frame, backdrop or cutout is stored as WebP where that is smaller. Animated pictures and videos are kept byte for byte.
 - Converting to WebP holds a picture to 1024 pixels and loses a little detail, as any WebP does. It leaves alone animated pictures, pictures outside the `atlas-vtt` folder, and pictures that would not get smaller.
 - The brush works on still pictures whose background ATM can take off, and a token keeps at most 120 strokes. Choosing another picture for a token starts the removal, and the brush, anew.
@@ -80,8 +84,8 @@ ATM works offline. It makes no network request, has no telemetry and needs no ac
 
 Pushing a tag builds a draft release on GitHub with the three files attached. The tag is the version in `manifest.json` exactly (`0.1.0`, not `v0.1.0`). `versions.json` names the oldest Obsidian each version runs on.
 
-## Licence
+## License
 
 Advanced Token Manager is free software under the GNU Affero General Public License, version 3. See [LICENSE](LICENSE). Copyright (C) 2026 Ryan Carlson (Honest Goblin).
 
-Frames and backdrops you add, and packs you make from them, are yours: the licence of a pack is whatever its maker states in it.
+Frames and backdrops you add, and packs you make from them, are yours: the license of a pack is whatever its maker states in it.

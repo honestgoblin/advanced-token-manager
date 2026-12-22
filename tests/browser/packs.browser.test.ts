@@ -72,7 +72,7 @@ const count = (): string => dialog().querySelector('.atm-pack__count')!.textCont
 async function written(one: User): Promise<ArrayBuffer> {
   type('Pack name', 'Workshop');
   type('Made by', 'Ryan');
-  type('Licence', 'Personal use only');
+  type('License', 'Personal use only');
   byText(dialog(), 'button', 'Export pack').click();
   await vi.waitFor(() => expect(one.vault.files.has(FILE)).toBe(true));
   return one.vault.files.get(FILE) as ArrayBuffer;

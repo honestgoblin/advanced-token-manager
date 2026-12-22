@@ -25,11 +25,11 @@ describe('the frame library', () => {
     expect(library.allTags(frames)).toEqual(['nature', 'flames', 'steampunk', 'wood']);
   });
 
-  it('shows favourites first, then by name', () => {
+  it('shows favorites first, then by name', () => {
     expect(library.visible(frames, {}).map((frame) => frame.name)).toEqual(['Brass Cogs', 'Ember', 'Oak Wreath']);
   });
 
-  it('narrows by a tag, by several, by a search in names and tags, and to favourites', () => {
+  it('narrows by a tag, by several, by a search in names and tags, and to favorites', () => {
     const names = (filter: object): string[] => library.visible(frames, filter).map((frame) => frame.name);
     expect(names({ tags: ['nature'] })).toEqual(['Ember', 'Oak Wreath']);
     expect(names({ tags: ['nature', 'flames'] })).toEqual(['Ember']);

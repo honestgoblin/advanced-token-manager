@@ -184,6 +184,29 @@ describe('the carrier', () => {
     expect(map.calls).toHaveLength(calls);
   });
 
+  it('does nothing while XTM features are off, and starts and stops with the setting', () => {
+    const map = atlas([ship(1000, 500), piece('mate', 1400, 450)]);
+    let on = false;
+    const started = carrier.startCarrying(pluginWith(map.api).plugin, () => on);
+    expect(started.ready()).toBe(false);
+    expect(map.listening()).toBe(0);
+    expect(map.floored).toEqual([]);
+    on = true;
+    started.attach();
+    expect(started.ready()).toBe(true);
+    expect(map.floored).toEqual([['ship']]);
+    on = false;
+    started.attach();
+    expect(map.listening()).toBe(0);
+    expect(started.ready()).toBe(false);
+  });
+
+  it('names the functions it asks Atlas for, for ATM\'s settings', () => {
+    expect(carrier.FEATURE.needs).toContain('tokens.setFloor');
+    expect(carrier.canCarry(atlas([]).api)).toBe(true);
+    expect(carrier.canCarry(atlas([], { withoutFloor: true }).api)).toBe(false);
+  });
+
   it('stops listening to Atlas when ATM is switched off', () => {
     const map = atlas([ship(1000, 500)]);
     const { plugin, unload } = pluginWith(map.api);

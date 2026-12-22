@@ -116,15 +116,15 @@ function steps(obsidian, parts, studio) {
     if (!studio.art) return;
     new Setting(host).setName('Zoom').setDesc(studio.whole ? 'Used once the token has a frame or a backdrop.' : 'How large the art is inside the frame.')
       .addSlider((slider) => slider.setLimits(MIN_ZOOM, MAX_ZOOM, 0.01).setValue(studio.recipe.art.zoom).setDisabled(studio.whole).onChange((zoom) => studio.set({ art: { ...studio.recipe.art, zoom } })))
-      .addExtraButton((button) => button.setIcon('reset').setTooltip('Centre the art again').onClick(() => { studio.set({ art: { zoom: 1, x: 0, y: 0 } }); studio.go(studio.step); }));
+      .addExtraButton((button) => button.setIcon('reset').setTooltip('Center the art again').onClick(() => { studio.set({ art: { zoom: 1, x: 0, y: 0 } }); studio.go(studio.step); }));
   }
 
-  /** The template the token takes its frame, frame colour and backdrop from, chosen beside the picture. */
+  /** The template the token takes its frame, frame color and backdrop from, chosen beside the picture. */
   function template(host) {
     const templates = looks.byName(studio.store.templates);
     const using = studio.store.template(studio.recipe.template);
     new Setting(host).setName('Use template')
-      .setDesc(templates.length === 0 ? 'No templates yet. Choose a frame, its colour and a backdrop for a token, then save them as a template on the Finish step.' : 'A template sets the frame, the frame\'s colour and the backdrop at once. They can still be changed in their steps.')
+      .setDesc(templates.length === 0 ? 'No templates yet. Choose a frame, its color and a backdrop for a token, then save them as a template on the Finish step.' : 'A template sets the frame, the frame\'s color and the backdrop at once. They can still be changed in their steps.')
       .addToggle((toggle) => toggle.setValue(Boolean(using)).setDisabled(templates.length === 0).onChange((on) => {
         studio.useTemplate(on ? (studio.store.template(studio.store.lastTemplate) || templates[0]).id : '');
         studio.go(studio.step);
@@ -148,8 +148,8 @@ function steps(obsidian, parts, studio) {
     const changed = Boolean(using) && !looks.sameLook(using, look);
     const fail = (error) => { console.error('[ATM] Could not keep the template', error); new Notice('ATM: the template could not be saved, see the console.'); };
     host.createEl('h4', { text: 'Template options' });
-    const words = !using ? 'A template keeps this token\'s frame, frame colour and backdrop for the tokens you make next.'
-      : changed ? `This token started from "${using.name}", and its frame, frame colour or backdrop differ from it now.` : `This token uses "${using.name}".`;
+    const words = !using ? 'A template keeps this token\'s frame, frame color and backdrop for the tokens you make next.'
+      : changed ? `This token started from "${using.name}", and its frame, frame color or backdrop differ from it now.` : `This token uses "${using.name}".`;
     host.createEl('p', { text: words, cls: 'atm-studio__hint atm-studio__template' });
     const row = new Setting(host).setName('Template').setDesc(looks.isBare(look) ? 'This token has no frame and no backdrop: there is nothing for a template to keep.' : 'Tokens made before keep their look.');
     row.addButton((button) => button.setButtonText('Update Template').setDisabled(!changed || looks.isBare(look)).onClick(() => {
@@ -181,9 +181,9 @@ function steps(obsidian, parts, studio) {
       const row = new Setting(host).setName('Remove the background')
         .setDesc(removing && removing.byHand ? `The background is removed by brush, with ${count}. Open it to change what is kept and what is removed.`
           : removing ? `The background is removed${strokes.length > 0 ? `, with ${count}` : ''}. Open it to change how much is taken or to paint what to keep and remove.`
-            : studio.facts.plain ? 'This picture has a plain background: white, one colour or an even gradient. ATM finds it, and a brush corrects what it gets wrong.'
+            : studio.facts.plain ? 'This picture has a plain background: white, one color or an even gradient. ATM finds it, and a brush corrects what it gets wrong.'
               : studio.facts.transparent ? 'This picture is see-through already, so ATM takes nothing off by itself. With the brush, paint away what should not show, such as a shadow, or paint what to keep and the rest comes off.'
-                : 'ATM finds no plain background in this picture: white, one colour or an even gradient. With the brush, paint the figure or draw round it to keep it, and the rest comes off.')
+                : 'ATM finds no plain background in this picture: white, one color or an even gradient. With the brush, paint the figure or draw round it to keep it, and the rest comes off.')
         .addButton((button) => button.setButtonText(removing ? 'Adjust' : 'Remove the background').setCta().onClick(() => studio.paintMask()));
       if (removing) row.addButton((button) => button.setButtonText('Put it back').onClick(() => { studio.set({ removeBackground: null }); studio.go(studio.step); }));
     }
@@ -191,7 +191,7 @@ function steps(obsidian, parts, studio) {
       host.createEl('p', { text: 'This picture has no see-through areas yet, so a backdrop would not show behind it.', cls: 'atm-studio__hint' });
     }
     const backdrop = studio.recipe.backdrop;
-    new Setting(host).setName('Colour backdrop').setDesc('One colour behind the art.')
+    new Setting(host).setName('Color backdrop').setDesc('One color behind the art.')
       .addToggle((toggle) => toggle.setValue(Boolean(backdrop && backdrop.kind === 'color')).onChange((on) => { studio.set({ backdrop: on ? { kind: 'color', color: DEFAULT_COLOR } : null }); studio.go(studio.step); }))
       .addColorPicker((picker) => picker.setValue(backdrop && backdrop.kind === 'color' ? backdrop.color : DEFAULT_COLOR).setDisabled(!(backdrop && backdrop.kind === 'color')).onChange((color) => studio.set({ backdrop: { kind: 'color', color } })));
     host.createEl('h4', { text: 'Backdrop pictures' });
@@ -209,7 +209,7 @@ function steps(obsidian, parts, studio) {
     const chosen = studio.recipe.frame ? studio.store.entry('frame', studio.recipe.frame.id) : null;
     if (chosen && chosen.tint) {
       const color = studio.recipe.frame.color;
-      new Setting(host).setName('Frame colour').setDesc('This frame is grey and takes a colour.')
+      new Setting(host).setName('Frame color').setDesc('This frame is gray and takes a color.')
         .addToggle((toggle) => toggle.setValue(Boolean(color)).onChange((on) => { studio.set({ frame: on ? { id: chosen.id, color: '#c9a227' } : { id: chosen.id } }); studio.go(studio.step); }))
         .addColorPicker((picker) => picker.setValue(color || '#c9a227').setDisabled(!color).onChange((value) => studio.set({ frame: { id: chosen.id, color: value } })));
     }

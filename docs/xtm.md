@@ -1,0 +1,47 @@
+# XTM: the experimental token manager features
+
+XTM is the name for every feature of Advanced Token Manager that works only because of functions in Atlas' plugin API that released Atlas does not have. With Atlas as the community plugin list installs it, an XTM feature is not shown at all. It shows up with the Atlas Vibe fork ([Murphillious/atlas-vtt-vibe](https://github.com/Murphillious/atlas-vtt-vibe)), where those functions are built.
+
+This file is the register: one row per XTM feature, with the API functions it asks for and where each of those stands. It answers two questions. Which of the features in use depend on the fork? And what has to reach Atlas' own releases before a feature can stop being XTM?
+
+## What makes a feature XTM
+
+- It calls at least one function of `app.plugins.plugins['atlas-vtt'].api` that no released Atlas has.
+- It is offered behind two gates. The setting "Experimental: XTM features" in ATM's settings is off by default; with it off, ATM adds nothing to Atlas and calls none of those functions. With it on, ATM asks for each function by name before it offers the feature, never for a version, so the feature stays out of sight wherever a function is missing ([CLAUDE.md](../CLAUDE.md), "ATM must not be fragile").
+- ATM's settings list every XTM feature of the build with what this Atlas lacks for it.
+- Its buttons, menu rows, commands and window titles say "(experimental)".
+- A feature that is experimental for another reason (its shape is not settled, but it needs nothing from the fork) is an experiment, not XTM, and has no row here.
+
+## How an XTM feature travels
+
+There is one line of ATM. A feature is built on an `exp/*` branch and tried in the Dev Sandbox. When it works, it merges into `develop` behind the two gates, is tried in the QA Sandbox, and reaches `main` and the public plugin with the next release. In the Campaign Vault it arrives with that release and is switched on in the settings. Nobody else sees it.
+
+## The register
+
+| Feature | What it does | API functions it asks for | Where those functions are | Where it is in ATM | In ATM's code |
+| --- | --- | --- | --- | --- | --- |
+| Status rings | "Status ring…" in the menu of a token on the map draws a colored ring around it, to mark a status effect. | `tokens.addLook`, `tokens.addMenuItem` | `addLook`: Atlas PR 1015, fork branch `api/token-look` (PR 1017, `api/token-look-portraits`, carries it to portraits). `addMenuItem`: Atlas PR 1016, fork branch `api/token-menu`. All three open, awaiting review. | Branch `exp/status-rings`, behind the setting; not in `develop` yet | `src/statusRings.js` (`canMark`), `src/statusRingModel.js` |
+| Vehicles | A token that lies under the others and carries the tokens that stand on it: a ship, a boat, a cart. | `tokens.setFloor`, and `tokens.list`, `tokens.onChange`, `tokens.place`, `tokens.cellSize` with a token's size, turn and library token in `tokens.list` | `setFloor` and the wider `tokens.list`: fork branch `api/token-floor`, not proposed to Atlas yet. The others are in released Atlas. | Branch `claude/ship-sized-token-feasibility-943a60`, behind the setting; not in `develop` yet | `src/vehicles.js` (`FEATURE`, `canCarry`), `src/vehicleModel.js` |
+
+Last checked: 2026-12-22, against Atlas 0.24.0 (released) and the fork's branches named above.
+
+## Which build of the fork has what
+
+No single branch of the fork holds every function yet, so an XTM feature shows only in a vault whose Atlas was built from a branch that has its functions.
+
+| Vault | Atlas build | Has | Missing |
+| --- | --- | --- | --- |
+| Atlas Dev Sandbox | 0.23.1-beta.0 with the look, portraits and menu branches (`check/all-three`) | `addLook`, `addMenuItem` | `setFloor` in the API |
+| Atlas QA Sandbox | 0.25.0-beta.0 with the floor branch | `setFloor` | `addLook`, `addMenuItem` |
+
+So on 2026-12-22 status rings run in the Dev Sandbox and vehicles in the QA Sandbox, and no vault runs both.
+
+- **2026-12-22:** the fork has a local branch `vibe` that holds every function in the register: Atlas Vibe's own branch `feature/player-window-touch` (Atlas 0.24.0, the touch table and `tokens.setFloor`) with `api/token-look-portraits` and `api/token-menu` merged in. Its API says 0.6. Typecheck, lint, the boundary check and the build pass; of 23,298 unit tests one fails, a sound library folder-watch test that fails the same way on `feature/player-window-touch`. It is not pushed and not installed in any vault yet, so the table above still holds.
+- **2026-12-22:** Vehicles is behind the setting (it was offered wherever `tokens.setFloor` existed) and in the list handed to `xtm.start`. Since 2026-12-21 the Campaign Vault runs a hand-copied test build from before that: Atlas Vibe 0.24.0 with `tokens.setFloor` (the fork's tag `touch-0.24.0-floor`) and ATM 0.1.7 with vehicles always on. When a released ATM replaces it there, vehicles need the setting switched on.
+
+## Keeping the register
+
+- Add a row in the same change that adds an XTM feature, name every function its check asks for, and add the feature to the list handed to `xtm.start` in `src/studioPlugin.js`.
+- When Atlas merges or releases a function, change the row's "Where those functions are" and add a dated line under the table. Do not delete what was there.
+- A feature leaves the register when a released Atlas has every function it asks for. From then on it is an ordinary feature: it loses "(experimental)", gets its change log entry under its category, and its Discord post.
+- What Atlas' API lacks, and what would lift each limit, is in [atlas-requests.md](atlas-requests.md). This file only says which features wait on which functions.

@@ -76,7 +76,7 @@ module.exports = (obsidian) => {
         side.createEl('p', { text: words, cls: 'atm-studio__hint' });
       };
 
-      if (this.byHand) part(1, 'Nothing found by itself', 'This picture has no plain background for ATM to find: it is see-through already, or its background is not one colour. The brush says what comes off.');
+      if (this.byHand) part(1, 'Nothing found by itself', 'This picture has no plain background for ATM to find: it is see-through already, or its background is not one color. The brush says what comes off.');
       else part(1, 'Detect the background', 'Found by itself: the background is marked red, the subject blue.');
       if (!this.byHand) new Setting(side).setName('How much to take').setDesc('Higher takes more of the pale edge. It never takes what is painted green.').addSlider((slider) => slider.setLimits(4, 80, 1).setValue(this.tolerance).setDynamicTooltip().onChange((tolerance) => { this.tolerance = tolerance; this.make(); }));
 
