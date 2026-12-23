@@ -8,8 +8,11 @@
  * A token here is what Atlas' API lists: `{ id, x, y, rotation, size, assetId }`, x and y in world
  * pixels at the token's middle, rotation in degrees clockwise, size Atlas' multiplier. A vehicle's
  * `shape` is what ATM keeps of its picture: `{ aspect }`, the picture's width over its height, and
- * where the user painted one a `deck`: the strokes (`brushMask.js`) over the picture that say where
- * tokens can stand. Without a deck the whole box of the picture carries.
+ * where the user highlighted one a `deck`: the marks over the picture that say where riders can
+ * stand, in the order they were made. A mark is a brush stroke (`brushMask.js`) or a rectangle,
+ * `{ mode, rect }` with `rect` its left, top, right and bottom as shares of the picture; `mode` is
+ * 'keep' for surface and 'remove' for what is taken away again. Without a deck the whole box of
+ * the picture carries.
  */
 const brush = require('./brushMask.js');
 
@@ -56,23 +59,64 @@ function visibleRect(data, width, height) {
   return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
+const share = (value) => Math.round(Math.min(1, Math.max(0, value)) * 10000) / 10000;
+
+/** One mark of a deck from a stored value: a rectangle or a brush stroke; null when it is neither. */
+function readMark(value) {
+  if (!value || typeof value !== 'object') return null;
+  if (!Array.isArray(value.rect)) return brush.readStrokes([value])[0] || null;
+  if ((value.mode !== 'keep' && value.mode !== 'remove') || value.rect.length !== 4 || !value.rect.every((part) => typeof part === 'number' && Number.isFinite(part))) return null;
+  const [x1, y1, x2, y2] = value.rect.map(share);
+  const rect = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
+  return rect[2] > rect[0] && rect[3] > rect[1] ? { mode: value.mode, rect } : null;
+}
+
+/** The marks of a stored deck, in the order they were made; what is no mark is left out. */
+function readDeck(value) {
+  return (Array.isArray(value) ? value : []).map(readMark).filter(Boolean).slice(0, brush.MAX_STROKES);
+}
+
+/**
+ * A deck's marks laid over a picture of `width` by `height` cells: a byte a cell, `brush.KEEP` where
+ * riders stand, `brush.REMOVE` where surface was taken away, 0 where nothing was marked. A later
+ * mark lies over an earlier one. What brush strokes close in is surface too, so that going round a
+ * hull once is enough.
+ */
+function deckMaskOf(marks, width, height) {
+  const mask = new Uint8Array(width * height);
+  let strokes = [];
+  const lay = () => {
+    if (strokes.length === 0) return;
+    const part = brush.maskOf(strokes, width, height, false);
+    for (let at = 0; at < part.length; at++) if (part[at] !== 0) mask[at] = part[at];
+    strokes = [];
+  };
+  for (const mark of marks) {
+    if (!mark.rect) { strokes.push(mark); continue; }
+    lay();
+    const [left, top, right, bottom] = [Math.round(mark.rect[0] * (width - 1)), Math.round(mark.rect[1] * (height - 1)), Math.round(mark.rect[2] * (width - 1)), Math.round(mark.rect[3] * (height - 1))];
+    for (let y = top; y <= bottom; y++) mask.fill(mark.mode === 'keep' ? brush.KEEP : brush.REMOVE, y * width + left, y * width + right + 1);
+  }
+  lay();
+  return marks.some((mark) => !mark.rect && mark.mode === 'keep') ? brush.fillClosed(mask, width, height) : mask;
+}
+
 /**
  * A stored shape; null where it states no usable aspect. A deck counts only when something of it
- * is painted to stand on: strokes that only take away leave the whole picture, as none do.
+ * is marked to stand on: marks that only take away leave the whole picture, as none do.
  */
 function readShape(value) {
   const aspect = value && typeof value === 'object' ? Number(value.aspect) : NaN;
   if (!Number.isFinite(aspect) || aspect <= 0) return null;
-  const deck = brush.readStrokes(value.deck);
-  return deck.some((stroke) => stroke.mode === 'keep') ? { aspect, deck } : { aspect };
+  const deck = readDeck(value.deck);
+  return deck.some((mark) => mark.mode === 'keep') ? { aspect, deck } : { aspect };
 }
 
-/** A painted deck laid out once for each shape: `{ width, height, data }`, a byte a cell, `brush.KEEP` where tokens stand. */
+/** A deck laid out once for each shape: `{ width, height, data }`, a byte a cell, `brush.KEEP` where riders stand. */
 const laidOut = new WeakMap();
 
 /**
- * Where a shape's painted deck lies, over its picture; null for a shape with none. What an outline
- * closes in is deck too, so that going round the hull once is enough.
+ * Where a shape's deck lies, over its picture (`deckMaskOf`); null for a shape with none.
  */
 function deckMask(shape) {
   if (!shape || !shape.deck) return null;
@@ -81,7 +125,7 @@ function deckMask(shape) {
     const wide = shape.aspect >= 1;
     const width = wide ? DECK_SIDE : Math.max(1, Math.round(DECK_SIDE * shape.aspect));
     const height = wide ? Math.max(1, Math.round(DECK_SIDE / shape.aspect)) : DECK_SIDE;
-    mask = { width, height, data: brush.maskOf(shape.deck, width, height, true) };
+    mask = { width, height, data: deckMaskOf(shape.deck, width, height) };
     laidOut.set(shape, mask);
   }
   return mask;
@@ -210,4 +254,4 @@ function carry(before, after, shapes, cell, crews) {
   return [...moves.values()];
 }
 
-module.exports = { MAX_SQUARES, sizeOf, squaresOf, squaresIn, visibleRect, readShape, deckMask, deckOf, onDeck, turned, vehiclesAmong, posedApart, movedVehicles, stirred, crewOf, carry };
+module.exports = { MAX_SQUARES, sizeOf, squaresOf, squaresIn, visibleRect, readMark, readDeck, deckMaskOf, readShape, deckMask, deckOf, onDeck, turned, vehiclesAmong, posedApart, movedVehicles, stirred, crewOf, carry };

@@ -7,8 +7,13 @@ known so far, and whether it is built.
 
 **Built on 2026-12-22**, in the vehicle window (`src/vehicles.js` `MakeVehicle`): the strokes are kept
 as `vehicle.deck` beside `aspect`, and `deckMask` and `onDeck` in `src/vehicleModel.js` ask them. A
-deck starts as nothing painted, which means the whole picture; no rectangle tool was added. Not yet
-tried on a map in Obsidian.
+deck starts as nothing painted, which means the whole picture. The same day, at Ryan's word: the
+row is named "Highlight surface riders can use" (a vehicle is not always a ship), the brush's
+pointer is a ring of its width, the slider stands between its smallest and largest circle, and
+"Rectangle fill" drags rectangles, kept as `{ mode, rect }` marks among the strokes.
+
+Tried by Ryan in the Atlas QA Sandbox on 2026-12-22: the brush and the rectangle fill both work,
+and nothing went wrong. Not tried yet: painting by touch.
 
 Asked by Ryan on 2026-12-22, after trying vehicles in the Campaign Vault.
 

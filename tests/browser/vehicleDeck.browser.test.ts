@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { loadAtm, standInObsidian } from './standIn';
 
 // The vehicle window (experimental), used as a GM uses it: the picture is shown under a grid of its
-// squares, a brush paints the deck over it, and "Make vehicle" keeps the deck with the token.
+// squares, the surface riders can use is highlighted over it with a brush or with rectangles, and
+// "Make vehicle" keeps that surface with the token.
 
-interface Stroke { mode: string; size: number; points: number[] }
+interface Stroke { mode: string; size?: number; points?: number[]; rect?: number[] }
 interface Recipe { name: string; size: number; source: string; collection: string; tokenId?: string; tags?: string[]; vehicle?: { aspect: number; deck?: Stroke[] } }
 type Vehicles = (obsidian: unknown) => { MakeVehicle: new (app: unknown, store: unknown, start?: { path?: string; recipe?: Recipe }) => { open: () => Promise<void> } };
 interface Model {
@@ -65,7 +66,7 @@ async function gm(start: { recipe?: Recipe } = {}) {
     const view = canvas();
     return [...view.getContext('2d')!.getImageData(Math.floor(x * (view.width - 1)), Math.floor(y * (view.height - 1)), 1, 1).data];
   };
-  const note = () => window().querySelector('[data-name="Deck"] .setting-item-description')!.textContent!;
+  const note = () => window().querySelector('[data-name="Highlight surface riders can use"] .setting-item-description')!.textContent!;
   return { window, canvas, click, paint, shown, note, saved, sources, notices };
 }
 
@@ -82,8 +83,8 @@ describe('the vehicle window', () => {
     expect(user.shown([0.25, 0.5])[0]).toBeGreaterThan(100);
     const rows = [...user.window().querySelectorAll('.setting-item')].map((row) => (row as HTMLElement).dataset.name);
     expect(user.window().querySelector('canvas')!.compareDocumentPosition(user.window().querySelector('[data-name="Length in squares"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(rows).toContain('Deck');
-    expect(user.note()).toContain('Nothing is painted');
+    expect(rows).toContain('Highlight surface riders can use');
+    expect(user.note()).toContain('Nothing is highlighted');
     await user.click('Make vehicle');
     expect(user.saved[0]!.vehicle).toEqual({ aspect: 500 / 300 });
     // Under the yard, far from the hull: aboard, as before there was a brush
@@ -93,7 +94,7 @@ describe('the vehicle window', () => {
   it('paints the deck along the hull: the yard over the water carries nobody', async () => {
     const user = await gm();
     await user.paint([0.1, 0.5], [0.5, 0.5], [0.9, 0.5]);
-    expect(user.note()).toContain('painted green');
+    expect(user.note()).toContain('highlighted green');
     const [red, green] = user.shown([0.3, 0.5]);
     expect(green).toBeGreaterThan(red!);
     await user.click('Make vehicle');
@@ -117,9 +118,73 @@ describe('the vehicle window', () => {
     await user.click('Undo');
     expect(user.shown([0.5, 0.5])[1]).toBeGreaterThan(user.shown([0.5, 0.5])[0]!);
     await user.click('Clear');
-    expect(user.note()).toContain('Nothing is painted');
+    expect(user.note()).toContain('Nothing is highlighted');
     await user.click('Make vehicle');
     expect(user.saved[0]!.vehicle).toEqual({ aspect: 500 / 300 });
+  });
+
+  it('fills a rectangle dragged over the hull, with the cross for a pointer, and erases with one too', async () => {
+    const user = await gm();
+    await user.click('Rectangle fill');
+    expect(user.canvas().classList.contains('is-rectangle')).toBe(true);
+    expect(user.window().querySelector('.atm-vehicle__width')!.classList.contains('is-off')).toBe(true);
+    await user.paint([0.05, 0.35], [0.5, 0.5], [0.95, 0.65]);
+    expect(user.shown([0.3, 0.5])[1]).toBeGreaterThan(user.shown([0.3, 0.5])[0]!);
+    // The mast's foot, back out of the surface
+    await user.click('Erase');
+    await user.paint([0.45, 0.4], [0.55, 0.6]);
+    await user.click('Erase');
+    await user.click('Make vehicle');
+    const recipe = user.saved[0]!;
+    expect(recipe.vehicle!.deck).toEqual([{ mode: 'keep', rect: [0.05, 0.35, 0.95, 0.65] }, { mode: 'remove', rect: [0.45, 0.4, 0.55, 0.6] }]);
+    expect(aboard(recipe, 150, 10)).toBe(true);
+    expect(aboard(recipe, 0, 0)).toBe(false);
+    expect(aboard(recipe, 0, 130)).toBe(false);
+  });
+
+  it('switches between the two tools, and keeps what each made', async () => {
+    const user = await gm();
+    await user.click('Rectangle fill');
+    await user.paint([0.1, 0.4], [0.4, 0.6]);
+    await user.click('Paint with brush');
+    expect(user.canvas().classList.contains('is-rectangle')).toBe(false);
+    await user.paint([0.5, 0.5], [0.9, 0.5]);
+    await user.click('Make vehicle');
+    const deck = user.saved[0]!.vehicle!.deck!;
+    expect(deck).toHaveLength(2);
+    expect(deck[0]!.rect).toEqual([0.1, 0.4, 0.4, 0.6]);
+    expect(deck[1]!.points).toBeDefined();
+  });
+
+  it('sets the slider between the smallest and the largest circle the brush paints on this picture', async () => {
+    const user = await gm();
+    const dots = [...user.window().querySelectorAll<HTMLElement>('.atm-vehicle__dot')];
+    const slider = user.window().querySelector<HTMLInputElement>('.atm-vehicle__width input[type="range"]')!;
+    const across = Math.min(user.canvas().width, user.canvas().height);
+    expect(dots).toHaveLength(2);
+    expect(dots[0]!.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(slider.compareDocumentPosition(dots[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(parseInt(dots[0]!.style.width, 10)).toBe(Math.round(Number(slider.min) * across));
+    // The largest is held to what the row can take
+    expect(parseInt(dots[1]!.style.width, 10)).toBe(Math.min(44, Math.round(Number(slider.max) * across)));
+    expect(user.window().querySelector('.atm-vehicle__brush-icon')).not.toBeNull();
+  });
+
+  it('shows the brush as a ring as wide as its stroke, in place of a pointer', async () => {
+    const user = await gm();
+    const view = user.canvas();
+    const box = view.getBoundingClientRect();
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    view.dispatchEvent(new PointerEvent('pointermove', { clientX: box.left + box.width * 0.25, clientY: box.top + box.height * 0.5, bubbles: true }));
+    await frame();
+    // The window's brush is 0.2 of the shorter side wide: the ring lies a tenth of it from the pointer
+    const radius = 0.1 * view.height;
+    const at = (dx: number) => [...view.getContext('2d')!.getImageData(Math.round(0.25 * (view.width - 1) + dx), Math.round(0.5 * (view.height - 1)), 1, 1).data];
+    expect(Math.min(...at(radius).slice(0, 3))).toBeGreaterThan(140);
+    expect(Math.min(...at(0).slice(0, 3))).toBeLessThan(100);
+    view.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    await frame();
+    expect(Math.min(...at(radius).slice(0, 3))).toBeLessThan(100);
   });
 
   it('opens a vehicle made before with its deck, and saves it as the token it was', async () => {

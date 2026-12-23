@@ -27,7 +27,12 @@ const BRUSH_MIN = 0.03;
 const BRUSH_MAX = 0.3;
 /** The painted deck over the picture, as red, green, blue and opacity. */
 const DECK_TINT = [40, 190, 90, 120];
+/** The largest circle shown beside the slider, in pixels: a brush wider than this is shown this wide. */
+const DOT_MAX = 44;
 const GRID_INK = 'rgba(255, 255, 255, 0.55)';
+/** The brush's ring: light over a dark rim, so that it shows on any picture. */
+const RING_INK = 'rgba(255, 255, 255, 0.95)';
+const RING_SHADE = 'rgba(0, 0, 0, 0.6)';
 /** A vehicle that has not moved for this long, in milliseconds, is at rest: its next move is a new one, with the crew that stands on it then. */
 const AT_REST = 600;
 /** The journeys remembered of each vehicle, to tell an undo of one. */
@@ -196,16 +201,17 @@ function startCarrying(plugin, allowed = () => true) {
 }
 
 module.exports = (obsidian) => {
-  const { Modal, Setting, Notice } = obsidian;
+  const { Modal, Setting, Notice, setIcon } = obsidian;
 
   /**
    * Makes a vehicle token from a picture: `start` names one in the vault (`path`), or none, and the
    * window asks for a file. With `start.recipe`, a vehicle made here before, it changes that one: its
    * picture, its length and its deck, and the token stays the token it was.
    *
-   * The picture is shown under a grid of as many squares as the length says, and a brush paints the
-   * deck over it: where tokens can stand. A ship's sails and bowsprit reach past its hull, and a token
-   * in the water under them is not aboard.
+   * The picture is shown under a grid of as many squares as the length says, and the user highlights
+   * the surface riders can use over it, with a brush or by dragging rectangles. A ship's sails and
+   * bowsprit reach past its hull, and a token in the water under them is not aboard; a cart's shafts
+   * carry nobody either. The marks are kept as the shape's `deck` (`vehicleModel.js`).
    */
   class MakeVehicle extends Modal {
     constructor(app, store, start) {
@@ -218,10 +224,15 @@ module.exports = (obsidian) => {
       this.bitmap = null;
       /** The picture's bytes and kind where it is not yet among ATM's sources; null while the vehicle keeps the source it has. */
       this.source = null;
+      /** The marks of the surface: brush strokes and rectangles, in the order they were made. */
       this.strokes = [];
+      /** 'brush' or 'rect': what a drag over the picture makes. */
+      this.tool = 'brush';
       this.mode = 'keep';
       this.size = 0.2;
       this.painting = null;
+      /** Where the pointer is over the picture, as shares of it; null while it is elsewhere. */
+      this.pointer = null;
       this.queued = false;
     }
 
@@ -234,7 +245,7 @@ module.exports = (obsidian) => {
         await this.take(await this.store.bytes(path), path.slice(path.lastIndexOf('/') + 1));
         this.source = null;
         this.facts = { name: this.editing.name, collection: this.editing.collection, squares: model.squaresOf(this.editing.size) };
-        this.strokes = brush.readStrokes(this.editing.vehicle && this.editing.vehicle.deck);
+        this.strokes = model.readDeck(this.editing.vehicle && this.editing.vehicle.deck);
       } else if (this.start.path) await this.take(await this.store.bytes(this.start.path), this.start.path.slice(this.start.path.lastIndexOf('/') + 1));
       if (!this.collections.includes(this.facts.collection)) this.facts.collection = this.collections[0] || '';
       this.draw();
@@ -273,7 +284,7 @@ module.exports = (obsidian) => {
       if (!this.picture) return;
 
       const sheet = host.createDiv({ cls: 'atm-vehicle__sheet' });
-      const canvas = sheet.createEl('canvas', { cls: 'atm-vehicle__canvas', attr: { 'aria-label': 'The vehicle under a grid of its squares. Paint over it where tokens can stand.' } });
+      const canvas = sheet.createEl('canvas', { cls: 'atm-vehicle__canvas', attr: { 'aria-label': 'The vehicle under a grid of its squares. Highlight over it where riders can stand.' } });
       const scale = Math.min(SHEET_WIDTH / this.picture.width, SHEET_HEIGHT / this.picture.height);
       canvas.width = Math.max(1, Math.round(this.picture.width * scale));
       canvas.height = Math.max(1, Math.round(this.picture.height * scale));
@@ -281,6 +292,7 @@ module.exports = (obsidian) => {
       canvas.addEventListener('pointerdown', (event) => this.press(event));
       canvas.addEventListener('pointermove', (event) => this.drag(event));
       for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, (event) => this.lift(event));
+      canvas.addEventListener('pointerleave', () => { if (!this.painting) { this.pointer = null; this.later(); } });
 
       new Setting(host).setName('Length in squares').setDesc(`How many squares of the map its longer side spans, from 1 to ${model.MAX_SQUARES}. The grid over the picture shows them: change the number until the squares fit the vehicle.`).addText((text) => {
         text.inputEl.type = 'number';
@@ -290,22 +302,47 @@ module.exports = (obsidian) => {
       });
 
       this.deckNote = null;
-      const deck = new Setting(host).setName('Deck').setDesc('');
-      this.deckNote = deck.descEl;
-      const tools = deck.controlEl.createDiv({ cls: 'atm-vehicle__tools', attr: { role: 'group', 'aria-label': 'Deck brush' } });
-      const modes = {};
-      const choose = (mode) => {
-        this.mode = mode;
-        for (const [name, button] of Object.entries(modes)) { button.toggleClass('is-active', name === mode); button.setAttribute('aria-pressed', String(name === mode)); }
+      const surface = new Setting(host).setName('Highlight surface riders can use').setDesc('');
+      this.deckNote = surface.descEl;
+      const tools = surface.controlEl.createDiv({ cls: 'atm-vehicle__tools', attr: { role: 'group', 'aria-label': 'Highlighting tools' } });
+      const press = (button, on) => { button.toggleClass('is-active', on); button.setAttribute('aria-pressed', String(on)); };
+      const kinds = {};
+      let width = null;
+      const use = (tool) => {
+        this.tool = tool;
+        for (const [name, button] of Object.entries(kinds)) press(button, name === tool);
+        canvas.toggleClass('is-rectangle', tool === 'rect');
+        if (width) width.toggleClass('is-off', tool !== 'brush');
+        this.later();
       };
-      for (const [mode, label, title] of [['keep', 'Paint deck', 'Paint where tokens can stand. An outline that closes is filled.'], ['remove', 'Erase', 'Paint over a part of the deck to take it away: a hatch, a mast, the water inside a ring.']]) {
-        modes[mode] = tools.createEl('button', { text: label, attr: { type: 'button', title, 'data-mode': mode } });
-        modes[mode].addEventListener('click', () => choose(mode));
+      for (const [tool, label, title] of [['brush', 'Paint with brush', 'Drag over the picture to paint the surface. An outline that closes is filled.'], ['rect', 'Rectangle fill', 'Drag a rectangle over the picture: it is filled when you let go.']]) {
+        kinds[tool] = tools.createEl('button', { text: label, attr: { type: 'button', title } });
+        kinds[tool].addEventListener('click', () => use(tool));
       }
-      choose(this.mode);
-      tools.createEl('button', { text: 'Undo', attr: { type: 'button', title: 'Take back the last stroke.' } }).addEventListener('click', () => { this.strokes = this.strokes.slice(0, -1); this.paint(); });
-      tools.createEl('button', { text: 'Clear', attr: { type: 'button', title: 'Take the painted deck away: the whole picture carries again.' } }).addEventListener('click', () => { this.strokes = []; this.paint(); });
-      new Setting(host).setName('Brush width').addSlider((slider) => slider.setLimits(BRUSH_MIN, BRUSH_MAX, 0.01).setValue(this.size).onChange((value) => { this.size = value; }));
+      const erase = tools.createEl('button', { text: 'Erase', attr: { type: 'button', title: 'While this is on, the brush or the rectangle takes highlighted surface away again: a hatch, a mast, a gap between two hulls.' } });
+      erase.addEventListener('click', () => { this.mode = this.mode === 'remove' ? 'keep' : 'remove'; press(erase, this.mode === 'remove'); });
+      press(erase, this.mode === 'remove');
+      tools.createEl('button', { text: 'Undo', attr: { type: 'button', title: 'Take back the last stroke or rectangle.' } }).addEventListener('click', () => { this.strokes = this.strokes.slice(0, -1); this.paint(); });
+      tools.createEl('button', { text: 'Clear', attr: { type: 'button', title: 'Take the highlight away: riders can stand anywhere on the picture again.' } }).addEventListener('click', () => { this.strokes = []; this.paint(); });
+
+      // The brush's width, between a circle as small and one as large as the brush can be over this picture
+      const size = new Setting(host).setName('Brush width');
+      width = size.controlEl.createDiv({ cls: 'atm-vehicle__width' });
+      const icon = width.createSpan({ cls: 'atm-vehicle__brush-icon', attr: { 'aria-hidden': 'true' } });
+      if (setIcon) setIcon(icon, 'paintbrush');
+      const across = Math.min(canvas.width, canvas.height);
+      const dot = (share) => {
+        const end = width.createSpan({ cls: 'atm-vehicle__dot', attr: { 'aria-hidden': 'true' } });
+        // As wide as the brush is over the picture, but no taller than the row can take
+        const wide = `${Math.min(DOT_MAX, Math.max(3, Math.round(share * across)))}px`;
+        Object.assign(end.style, { width: wide, height: wide });
+      };
+      dot(BRUSH_MIN);
+      const slider = width.createEl('input', { attr: { type: 'range', min: String(BRUSH_MIN), max: String(BRUSH_MAX), step: '0.01', 'aria-label': 'Brush width' } });
+      slider.value = String(this.size);
+      slider.addEventListener('input', () => { this.size = Number(slider.value); this.later(); });
+      dot(BRUSH_MAX);
+      use(this.tool);
 
       new Setting(host).setName('Name').addText((text) => text.setValue(this.facts.name).onChange((value) => { this.facts.name = value; }));
       new Setting(host).setName('Collection').setDesc('The Atlas collection the token goes into.').addDropdown((dropdown) => {
@@ -316,13 +353,21 @@ module.exports = (obsidian) => {
       this.paint();
     }
 
-    /** The strokes that count: those kept and the one being painted. */
+    /** The mark being made, as it would be kept if the pointer let go now; null when it is none yet. */
+    live() {
+      const made = this.painting;
+      if (!made) return null;
+      if (made.tool === 'rect') return model.readMark({ mode: made.mode, rect: [made.points[0], made.points[1], ...made.points.slice(-2)] });
+      return made.points.length >= 2 ? brush.strokeOf(made.mode, made.size, made.points) : null;
+    }
+
+    /** The marks that count: those kept and the one being made. */
     shown() {
-      const live = this.painting && this.painting.points.length >= 2 ? brush.strokeOf(this.painting.mode, this.painting.size, this.painting.points) : null;
+      const live = this.live();
       return live ? [...this.strokes, live] : this.strokes;
     }
 
-    /** Draws the picture, the deck over it and the grid of its squares. */
+    /** Draws the picture, the highlighted surface over it and the grid of its squares. */
     paint() {
       this.queued = false;
       const canvas = this.canvas;
@@ -334,7 +379,7 @@ module.exports = (obsidian) => {
       const strokes = this.shown();
       const painted = strokes.some((stroke) => stroke.mode === 'keep');
       if (painted) {
-        const mask = brush.maskOf(strokes, width, height, true);
+        const mask = model.deckMaskOf(strokes, width, height);
         const tint = context.createImageData(width, height);
         for (let at = 0; at < mask.length; at++) {
           if (mask[at] !== brush.KEEP) continue;
@@ -360,7 +405,21 @@ module.exports = (obsidian) => {
       }
       context.stroke();
       context.restore();
-      if (this.deckNote) this.deckNote.setText(painted ? 'Tokens stand on what is painted green. The rest of the picture, a sail or a bowsprit over the water, carries nobody.' : 'Nothing is painted: tokens stand anywhere on the picture. Paint the deck, or go round the hull once, to leave out sails and whatever else hangs over the water.');
+      // The brush itself in place of a pointer: a ring as wide as the stroke it will paint
+      if (this.pointer && this.tool === 'brush') {
+        const radius = Math.max(1.5, this.size * Math.min(width, height) / 2);
+        const [x, y] = [this.pointer[0] * (width - 1), this.pointer[1] * (height - 1)];
+        context.save();
+        for (const [ink, wide] of [[RING_SHADE, 3], [RING_INK, 1.5]]) {
+          context.strokeStyle = ink;
+          context.lineWidth = wide;
+          context.beginPath();
+          context.arc(x, y, radius, 0, Math.PI * 2);
+          context.stroke();
+        }
+        context.restore();
+      }
+      if (this.deckNote) this.deckNote.setText(painted ? 'Riders stand on what is highlighted green. The rest of the picture, a sail over the water or a cart\'s shafts, carries nobody.' : 'Nothing is highlighted: riders can stand anywhere on the picture. Paint with the brush, or drag rectangles, over the part that carries, to leave out whatever reaches past it.');
     }
 
     /** Paints again at the next frame, however many points came in meanwhile. */
@@ -380,20 +439,21 @@ module.exports = (obsidian) => {
       if (event.button !== 0) return;
       event.preventDefault();
       if (this.canvas.setPointerCapture) { try { this.canvas.setPointerCapture(event.pointerId); } catch { /* a pointer that is gone needs no capture */ } }
-      this.painting = { mode: this.mode, size: this.size, points: this.shareOf(event) };
+      this.pointer = this.shareOf(event);
+      this.painting = { tool: this.tool, mode: this.mode, size: this.size, points: [...this.pointer] };
       this.later();
     }
 
     drag(event) {
-      if (!this.painting) return;
-      this.painting.points.push(...this.shareOf(event));
+      this.pointer = this.shareOf(event);
+      if (this.painting) this.painting.points.push(...this.pointer);
       this.later();
     }
 
     lift(event) {
       if (!this.painting) return;
       this.painting.points.push(...this.shareOf(event));
-      const stroke = brush.strokeOf(this.painting.mode, this.painting.size, this.painting.points);
+      const stroke = this.live();
       this.painting = null;
       if (stroke) this.strokes = [...this.strokes, stroke].slice(-brush.MAX_STROKES);
       this.paint();

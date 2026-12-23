@@ -1116,6 +1116,12 @@
   max-width: 100%;
   height: auto;
   touch-action: none;
+  /* The window draws the brush as a ring of its own width */
+  cursor: none;
+}
+
+/* A rectangle is dragged from a corner: the cross says where it starts */
+.atm-vehicle__canvas.is-rectangle {
   cursor: crosshair;
 }
 
@@ -1129,4 +1135,27 @@
 .atm-vehicle__tools button.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
+}
+
+/* The brush's width: a brush, then the slider between the smallest and the largest circle it paints */
+.atm-vehicle__width {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.atm-vehicle__width.is-off {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.atm-vehicle__brush-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.atm-vehicle__dot {
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-muted);
 }

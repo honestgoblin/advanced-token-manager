@@ -181,6 +181,17 @@ describe('a painted deck', () => {
     expect(aboard(withHatch, piece('mate', 1300, 500))).toBe(true);
   });
 
+  it('takes a rectangle for surface, with a later one cut out of it', () => {
+    const hold = { mode: 'keep', rect: [0.1, 0.3, 0.9, 0.7] };
+    const hatch = { mode: 'remove', rect: [0.45, 0.4, 0.55, 0.6] };
+    const boxed = vehicles.readShape({ aspect: 3, deck: [hold] });
+    expect(aboard(boxed, piece('mate', 1700, 600))).toBe(true);
+    expect(aboard(boxed, piece('swimmer', 1700, 760))).toBe(false);
+    expect(aboard(vehicles.readShape({ aspect: 3, deck: [hold, hatch] }), piece('mate', 1000, 500))).toBe(false);
+    // Corners given in any order, and what is no rectangle left out
+    expect(vehicles.readDeck([{ mode: 'keep', rect: [0.9, 0.7, 0.1, 0.3] }, { mode: 'keep', rect: [0.2, 0.2, 0.2, 0.9] }, { mode: 'keep', rect: [0, 1] }])).toEqual([hold]);
+  });
+
   it('is no deck when nothing was painted to stand on: the whole picture carries', () => {
     expect(vehicles.readShape({ aspect: 3, deck: [] })).toEqual({ aspect: 3 });
     expect(vehicles.readShape({ aspect: 3, deck: [{ mode: 'remove', size: 0.2, points: [0.5, 0.5, 0.6, 0.5] }] })).toEqual({ aspect: 3 });
