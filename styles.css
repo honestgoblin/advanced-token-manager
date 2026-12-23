@@ -1097,3 +1097,65 @@
 .atm-status-ring__more .mod-warning {
   margin-left: auto;
 }
+
+/* The vehicle window: the picture under a grid of its squares, with the deck painted over it */
+.modal.atm-vehicle {
+  width: min(820px, 92vw);
+}
+
+.atm-vehicle__sheet {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-m);
+  background: #3b6f8f;
+}
+
+.atm-vehicle__canvas {
+  max-width: 100%;
+  height: auto;
+  touch-action: none;
+  /* The window draws the brush as a ring of its own width */
+  cursor: none;
+}
+
+/* A rectangle is dragged from a corner: the cross says where it starts */
+.atm-vehicle__canvas.is-rectangle {
+  cursor: crosshair;
+}
+
+.atm-vehicle__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.atm-vehicle__tools button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* The brush's width: a brush, then the slider between the smallest and the largest circle it paints */
+.atm-vehicle__width {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.atm-vehicle__width.is-off {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.atm-vehicle__brush-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.atm-vehicle__dot {
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-muted);
+}

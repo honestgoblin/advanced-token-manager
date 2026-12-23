@@ -189,7 +189,7 @@ module.exports = (obsidian, parts) => {
       if (isNew) {
         // A token that exists stays that token with another picture: its id and its art's file are kept
         const kept = {};
-        for (const key of ['name', 'tags', 'size', 'playerCharacter', 'collection', 'folder', 'tokenId', 'imagePath', 'createdAt', 'adopted', 'statblock']) if (key in this.recipe) kept[key] = this.recipe[key];
+        for (const key of ['name', 'tags', 'size', 'playerCharacter', 'collection', 'folder', 'tokenId', 'imagePath', 'createdAt', 'adopted', 'statblock', 'vehicle']) if (key in this.recipe) kept[key] = this.recipe[key];
         // The template is chosen beside the picture, and holds for the next picture too
         this.recipe = { ...newRecipe(), ...kept, ...this.templateLook(this.recipe.template) };
         if (this.recipe.name === '') this.recipe.name = name.replace(/\.[^.]+$/, '').replace(/_\d{10,}_[a-z0-9]{1,8}$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
