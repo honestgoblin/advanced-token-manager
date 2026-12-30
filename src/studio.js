@@ -416,6 +416,22 @@ module.exports = (obsidian, parts) => {
       return { data, extension };
     }
 
+    /** Whether Atlas draws this token's cutout itself: a still with a frame and a cutout, where the setting is on and Atlas can (`store.js` `canSaveLooks`). */
+    drawnByAtlas() {
+      const { recipe } = this;
+      return !this.whole && !this.facts.moving && Boolean(recipe.frame && recipe.cutout) && Boolean(this.store.entry('frame', recipe.frame.id)) && this.store.canSaveLooks();
+    }
+
+    /** The parts of the look Atlas draws the cutout from (`store.js` `writeLook`); null where the token is its picture alone. */
+    async look() {
+      if (!this.drawnByAtlas()) return null;
+      const { recipe } = this;
+      const frame = this.store.entry('frame', recipe.frame.id);
+      const made = compose.composeLook({ art: this.art, placement: recipe.art, shape: recipe.cutout });
+      const bytes = async (canvas, type, quality) => (await compose.blobOf(canvas, type, quality)).arrayBuffer();
+      return { frame, color: frame.tint ? recipe.frame.color || null : null, backdrop: recipe.backdrop, box: made.box, art: { data: await bytes(made.art, 'image/webp', 0.92), extension: 'webp' }, mask: { data: await bytes(made.mask, 'image/png'), extension: 'png' } };
+    }
+
     /** Writes the token down: a copy of its source for later edits, and the token in Atlas' library. Answers the recipe as kept. */
     async keep() {
       const name = this.recipe.name.trim();
@@ -424,7 +440,7 @@ module.exports = (obsidian, parts) => {
       const recipe = { ...this.recipe, name, source };
       // A link left as it was is not stated: Atlas may have changed it while the studio was open, and that holds
       if (linkOf(recipe.statblock) === this.linked) delete recipe.statblock;
-      return this.store.saveToken(recipe, data, extension);
+      return this.store.saveToken(recipe, data, extension, await this.look());
     }
 
     /**

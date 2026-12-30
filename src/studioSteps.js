@@ -22,7 +22,8 @@ function noteFor(studio) {
   if (studio.whole) return 'No frame and no backdrop: the token is the whole picture.';
   const words = ['Pull the token to move the art, scroll to zoom.'];
   if (studio.facts.moving) words.push('This shows the first frame. The moving token is recorded as a looping video when you create it, which takes as long as the loop runs.');
-  if (studio.frameShare < SMALL_FRAME) words.push(`The cutout reaches past the frame, so the frame is drawn at ${Math.round(studio.frameShare * 100)}% of the token's square.`);
+  if (studio.frameShare < SMALL_FRAME && studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Atlas draws this cutout (experimental): on the map the frame keeps its full size and the art reaches past the token\'s square.');
+  else if (studio.frameShare < SMALL_FRAME) words.push(`The cutout reaches past the frame, so the frame is drawn at ${Math.round(studio.frameShare * 100)}% of the token's square.`);
   return words.join(' ');
 }
 

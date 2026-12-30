@@ -6,7 +6,7 @@
  */
 const atlas = require('./atlasFiles.js');
 const library = require('./libraryModel.js');
-const { readRecipe } = require('./recipe.js');
+const { readRecipe, frameWidth } = require('./recipe.js');
 const tokens = require('./tokenModel.js');
 const looks = require('./templateModel.js');
 const rings = require('./mapRings.js');
@@ -16,7 +16,7 @@ const BUILT_IN = require('./builtInFrames.js');
 const statblocks = require('./statblockNotes.js');
 
 const ROOT = 'ATM';
-const FOLDERS = { frame: `${ROOT}/frames`, backdrop: `${ROOT}/backdrops`, source: `${ROOT}/sources`, original: `${ROOT}/originals` };
+const FOLDERS = { frame: `${ROOT}/frames`, backdrop: `${ROOT}/backdrops`, source: `${ROOT}/sources`, original: `${ROOT}/originals`, look: `${ROOT}/looks` };
 const LISTS = { frame: 'frames', backdrop: 'backdrops' };
 module.exports = (obsidian) => class Store {
   constructor(plugin) {
@@ -30,6 +30,8 @@ module.exports = (obsidian) => class Store {
     this.templates = [];
     /** The template the token made last used, by its id; '' when it used none. */
     this.lastTemplate = '';
+    /** The setting "Experimental: cutouts drawn by Atlas", off until switched on. */
+    this.nativeCutouts = false;
     this.listeners = new Set();
     this.urls = new Map();
   }
@@ -50,6 +52,74 @@ module.exports = (obsidian) => class Store {
     this.lastCollection = typeof data.lastCollection === 'string' ? data.lastCollection : '';
     this.templates = looks.readTemplates(data.templates);
     this.lastTemplate = typeof data.lastTemplate === 'string' && this.template(data.lastTemplate) ? data.lastTemplate : '';
+    this.nativeCutouts = data.nativeCutouts === true;
+  }
+
+  async setNativeCutouts(value) {
+    this.nativeCutouts = value === true;
+    const data = (await this.plugin.loadData()) || {};
+    await this.plugin.saveData({ ...data, nativeCutouts: this.nativeCutouts });
+  }
+
+  /** The part of Atlas' plugin API that keeps rings, where this Atlas can take a new one; null where it cannot. */
+  ringsApi() {
+    const atlasPlugin = this.app.plugins && this.app.plugins.plugins ? this.app.plugins.plugins['atlas-vtt'] : null;
+    const api = atlasPlugin && atlasPlugin.api ? atlasPlugin.api.rings : null;
+    return api && typeof api.add === 'function' && typeof api.list === 'function' ? api : null;
+  }
+
+  /** Whether a cutout is handed to Atlas to draw: the setting is on and this Atlas keeps rings a plugin can add. */
+  canSaveLooks() {
+    return this.nativeCutouts && this.ringsApi() !== null;
+  }
+
+  /**
+   * The Atlas ring a frame is registered as, by its id. A frame registered before is found by its
+   * `source` and used as it is; else it is added, which writes its picture into Atlas' rings.
+   */
+  async ringFor(entry) {
+    const rings = this.ringsApi();
+    const source = atlas.ringSource(entry.id);
+    const colouring = entry.tint ? 'recolour' : 'none';
+    const found = rings.list().find((ring) => !ring.builtIn && ring.source === source);
+    if (found && found.colouring === colouring) return found.id;
+    const carried = this.carried(entry);
+    const data = carried ? carried.buffer.slice(carried.byteOffset, carried.byteOffset + carried.byteLength) : await this.bytes(this.pathOf('frame', entry));
+    const ring = await rings.add({ name: String(entry.name || 'Frame').slice(0, 60) || 'Frame', picture: data, opening: atlas.ringOpening(entry.opening), span: 1, colouring, source });
+    return ring.id;
+  }
+
+  /**
+   * Writes the pictures of a look whose cutout Atlas draws, and answers the look (`atlasFiles.js`
+   * `cutoutLook`). `parts` are the token's frame, the frame's color, its backdrop as the recipe
+   * names it, the bytes of the art and the mask, and the `box` of the token they show (`compose.js` `composeLook`). The pictures lie in ATM's folder under new
+   * names each time, so that Atlas never shows an older picture it still holds for the same file.
+   */
+  async writeLook(id, parts, now) {
+    const ring = await this.ringFor(parts.frame);
+    const folder = `${FOLDERS.look}/${id}`;
+    const art = `${folder}/art_${now}.${parts.art.extension}`;
+    const mask = `${folder}/mask_${now}.${parts.mask.extension}`;
+    await this.write(art, parts.art.data);
+    await this.write(mask, parts.mask.data);
+    const behind = parts.backdrop && parts.backdrop.kind === 'image' ? this.entry('backdrop', parts.backdrop.id) : null;
+    const backdrop = parts.backdrop && parts.backdrop.kind === 'color' ? { color: parts.backdrop.color } : behind ? { picture: this.pathOf('backdrop', behind) } : null;
+    // The pictures' part of the token, measured in discs by the studio, in frame widths as Atlas measures
+    const frame = frameWidth(parts.frame.opening);
+    const box = { width: parts.box.width / frame, height: parts.box.height / frame, x: parts.box.x / frame, y: parts.box.y / frame };
+    return atlas.cutoutLook({ ring, color: parts.color, box, art, mask, backdrop });
+  }
+
+  /** Puts the pictures ATM wrote for a token's look in the trash, all but those of `keep`. */
+  async clearLook(id, keep) {
+    const folder = `${FOLDERS.look}/${id}`;
+    const adapter = this.app.vault.adapter;
+    if (!(await adapter.exists(folder))) return;
+    for (const path of (await adapter.list(folder)).files) {
+      if (keep.includes(path)) continue;
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (file) await this.app.fileManager.trashFile(file);
+    }
   }
 
   /** Other keys in the plugin's data (an earlier version's cutouts) stay as they are. */
@@ -352,9 +422,11 @@ module.exports = (obsidian) => class Store {
    * is now a WebP) it is first renamed through the vault, which Atlas follows on every map. A token
    * whose recipe names another collection or folder than the one its files lie in is moved there.
    * A recipe that states `statblock`, a note's path or "" for none, sets the token's statblock link;
-   * one that states none leaves the link as Atlas has it. Answers the recipe as kept.
+   * one that states none leaves the link as Atlas has it. With `look`, the parts of a look whose
+   * cutout Atlas draws (`writeLook`), the record states that look beside the picture; where Atlas
+   * does not take it, the token is the picture alone, as without. Answers the recipe as kept.
    */
-  async saveToken(recipe, data, extension) {
+  async saveToken(recipe, data, extension, look) {
     const now = Date.now();
     const found = recipe.tokenId ? await this.recordOf(recipe.tokenId, recipe.collection) : null;
     const id = recipe.tokenId || atlas.newTokenId(now, Math.random());
@@ -375,10 +447,20 @@ module.exports = (obsidian) => class Store {
     const tags = atlas.matchTags(recipe.tags, await this.tokenTags(recipe.collection));
     const token = { id, name: recipe.name, tags, collection: recipe.collection, imagePath, size: recipe.size, playerCharacter: recipe.playerCharacter, createdAt: recipe.createdAt };
     if (typeof recipe.statblock === 'string') token.statblockPath = statblocks.linkOf(recipe.statblock);
+    if (look) {
+      try {
+        token.look = await this.writeLook(id, look, now);
+      } catch (error) {
+        console.error(`[ATM] Could not hand the cutout of ${recipe.name} to Atlas`, error);
+        new obsidian.Notice('ATM: Atlas did not take the frame as a ring, so the token was saved as a picture with the cutout inside it.');
+      }
+    }
     const record = found && found.record ? atlas.editedRecord(found.record, token, now) : atlas.tokenRecord(token, now);
     const path = atlas.recordPath(recipe.collection, id);
     if (found) await this.moveFile(found.path, path);
     await this.write(path, atlas.serialize(record));
+    // Pictures of an earlier look go once the record names them no longer
+    await this.clearLook(id, token.look ? [token.look.art.picture, token.look.over.mask] : []);
     const kept = { ...recipe, tags, folder, tokenId: id, imagePath, collection: record.collection, createdAt: record.createdAt, usedAt: now };
     // The recipe names the link the record carries now, stated here or kept from Atlas
     if (statblocks.linkOf(record.statblockPath) !== '') kept.statblock = record.statblockPath;
