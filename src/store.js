@@ -363,7 +363,8 @@ module.exports = (obsidian) => class Store {
     const fresh = () => atlas.artIn(recipe.collection, folder, atlas.artName(recipe.name || 'token', extension, now, Math.random()));
     const there = Boolean(current) && (await this.app.vault.adapter.exists(current));
     let imagePath = fresh();
-    if (there) {
+    // A picture Atlas wrote for a look is Atlas' own: the token's art never takes its file or its name
+    if (there && !atlas.isAtlasLookPicture(current)) {
       imagePath = this.artPlace(current.endsWith(`.${extension}`) ? current : atlas.withExtension(current, extension), recipe.collection, folder);
       // Another file may bear the name the art would take with its new kind
       if (imagePath !== current && (await this.app.vault.adapter.exists(imagePath))) imagePath = fresh();
@@ -435,17 +436,35 @@ module.exports = (obsidian) => class Store {
    */
   async atlasTokens() {
     const found = [];
+    const defaultRing = this.defaultRing();
     for (const file of this.app.vault.getFiles()) {
       if (!atlas.isTokenRecordPath(file.path)) continue;
       try {
         const record = atlas.parse(await this.app.vault.adapter.read(file.path));
         if (!atlas.isTokenRecord(record)) continue;
-        found.push({ id: record.id, name: record.name, collection: atlas.collectionOfPath(file.path), path: file.path, imagePath: record.imagePath, tags: atlas.tagsOf(record.tags), ring: record.showRing !== false, made: Boolean(this.recipes[record.id]), record });
+        found.push({ id: record.id, name: record.name, collection: atlas.collectionOfPath(file.path), path: file.path, imagePath: record.imagePath, tags: atlas.tagsOf(record.tags), ring: atlas.wearsRing(record, defaultRing), wholeArt: atlas.wholeArtOf(record), made: Boolean(this.recipes[record.id]), record });
       } catch (error) {
         console.error(`[ATM] Could not read ${file.path}`, error);
       }
     }
     return found.sort((a, b) => a.name.localeCompare(b.name) || a.collection.localeCompare(b.collection));
+  }
+
+  /**
+   * The ring Atlas gives a token that chooses none, asked of Atlas' plugin API where it has the
+   * function: a ring's id, or null where the user set the default to no ring. Undefined where Atlas
+   * does not say (an Atlas before rings, or none running).
+   */
+  defaultRing() {
+    try {
+      const atlasPlugin = this.app.plugins && this.app.plugins.plugins ? this.app.plugins.plugins['atlas-vtt'] : null;
+      const rings = atlasPlugin && atlasPlugin.api ? atlasPlugin.api.rings : null;
+      if (!rings || typeof rings.defaultId !== 'function') return undefined;
+      const id = rings.defaultId();
+      return typeof id === 'string' || id === null ? id : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** The Atlas token a file belongs to: the token's record file, or its art. Null when it is neither. */

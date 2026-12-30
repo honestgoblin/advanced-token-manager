@@ -243,7 +243,64 @@ function editedRecord(existing, token, now) {
   const kept = { ...existing };
   for (const field of [...OWN_FIELDS, 'thumbnailPath']) delete kept[field];
   if (linkStated(token)) delete kept[LINK_FIELD];
+  if (isLook(kept.look)) kept.look = bakedLook(kept.look);
   return { ...kept, ...fresh };
+}
+
+/**
+ * A token's look, as Atlas 0.25 and later keep one in its record (`look`): the ring it wears, the
+ * ring's color, a background, the whole art with its place, and what of the art rises over the ring.
+ * An older Atlas writes none and reads none.
+ */
+function isLook(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** What of a look describes the art Atlas drew: the studio's picture replaces all of it. */
+const LOOK_OF_THE_ART = ['art', 'over', 'background'];
+
+/**
+ * The look of a token whose picture the studio made. The picture holds its own frame, backdrop and
+ * cutout, so the look names no ring (`ring: null`: Atlas reads a ring the look names before it reads
+ * `showRing`) and nothing of the art Atlas drew before: a look's whole art is drawn in place of the
+ * token's picture. What else the look holds stays, also what a newer Atlas added.
+ */
+function bakedLook(look) {
+  const kept = { ...look };
+  for (const field of LOOK_OF_THE_ART) delete kept[field];
+  return { ...kept, ring: null };
+}
+
+/**
+ * The picture a token Atlas made was made from. Atlas 0.25 and later keep the whole art in the
+ * token's look and crop it into `imagePath`; an older Atlas keeps the cropped picture alone.
+ */
+function wholeArtOf(record) {
+  const art = record && isLook(record.look) ? record.look.art : null;
+  return art && typeof art === 'object' && typeof art.picture === 'string' && art.picture !== '' ? art.picture : record.imagePath;
+}
+
+/**
+ * Whether Atlas draws a ring of its own around a token. A look that names a ring, or none, decides;
+ * else the switch older versions wrote, `showRing`; and a token that chooses neither wears Atlas'
+ * default ring, which the user can set to none. `defaultRing` is that default as Atlas' API names it
+ * (`rings.defaultId()`): null for none, and undefined where Atlas does not say, which counts as a ring.
+ */
+function wearsRing(record, defaultRing) {
+  const ring = isLook(record.look) ? record.look.ring : undefined;
+  if (ring !== undefined) return ring !== null;
+  if (record.showRing === false) return false;
+  return defaultRing !== null;
+}
+
+/**
+ * Whether a file inside Atlas' folder bears a name Atlas gives the pictures it writes for a look
+ * (`look-<name>_<time>_<random>`). Atlas takes such a file for its own and may put it in the trash,
+ * so ATM never writes a file of that name there.
+ */
+function isAtlasLookPicture(path) {
+  const text = String(path || '');
+  return text.startsWith('atlas-vtt/') && /^look-\w*_\d{10,}_[a-z0-9]{1,8}(-\d+)?\.[a-z0-9]+$/i.test(fileNameOf(text));
 }
 
 /** Whether Atlas would take a record file's content in as a token: the conditions its reader sets. */
@@ -259,4 +316,4 @@ function isTokenRecord(record) {
     && typeof record.imagePath === 'string';
 }
 
-module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord };
+module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord, bakedLook, wholeArtOf, wearsRing, isAtlasLookPicture };

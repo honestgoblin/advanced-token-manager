@@ -93,7 +93,8 @@ function steps(obsidian, parts, studio) {
   }
 
   function picture(host) {
-    const about = studio.adopting === 'keep' ? 'The picture Atlas keeps for this token: at most 400 pixels wide, and all Atlas has of it. For a sharper token, choose the original picture here.'
+    const about = studio.adopting === 'keep' && studio.wholeArt ? 'The whole picture Atlas keeps for this token, before it was cropped into Atlas\' ring. Choose another here to replace it.'
+      : studio.adopting === 'keep' ? 'The picture Atlas keeps for this token: at most 400 pixels wide, and all Atlas has of it. For a sharper token, choose the original picture here.'
       : studio.adopting ? 'Choose the new picture for this token. It keeps its name, its collection and its place on your maps.'
         : studio.editing ? 'The picture this token was made from. Choose another to replace it.' : 'A portrait or any image: PNG, JPG or WebP, or a moving GIF, WebM or MP4.';
     heading(host, 'Picture', about);

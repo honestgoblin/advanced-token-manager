@@ -20,10 +20,13 @@ There is one line of ATM. A feature is built on an `exp/*` branch and tried in t
 
 | Feature | What it does | API functions it asks for | Where those functions are | Where it is in ATM | In ATM's code |
 | --- | --- | --- | --- | --- | --- |
-| Status rings | "Status ring…" in the menu of a token on the map draws a colored ring around it, to mark a status effect. | `tokens.addLook`, `tokens.addMenuItem` | `addLook`: Atlas PR 1015, fork branch `api/token-look` (PR 1017, `api/token-look-portraits`, carries it to portraits). `addMenuItem`: Atlas PR 1016, fork branch `api/token-menu`. All three open, awaiting review. | In `develop`, behind the setting | `src/statusRings.js` (`canMark`), `src/statusRingModel.js` |
-| Vehicles | A token that lies under the others and carries the tokens that stand on it: a ship, a boat, a cart. | `tokens.setFloor`, and `tokens.list`, `tokens.onChange`, `tokens.place`, `tokens.cellSize` with a token's size, turn and library token in `tokens.list` | `setFloor` and the wider `tokens.list`: fork branch `api/token-floor`, not proposed to Atlas yet. The others are in released Atlas. | In `develop`, behind the setting | `src/vehicles.js` (`FEATURE`, `canCarry`), `src/vehicleModel.js` |
+| Status rings | "Status ring…" in the menu of a token on the map draws a colored ring around it, to mark a status effect. | `tokens.addLook`, `tokens.addMenuItem` | `addLook`: Atlas PR 1015, fork branch `api/token-look` (PR 1017, `api/token-look-portraits`, carries it to portraits). `addMenuItem`: in released Atlas since 0.25.0 (Atlas PR 1016 and fork branch `api/token-menu` before that). `addLook`: not in 0.25.0; PRs 1015 and 1017 open. | In `develop`, behind the setting | `src/statusRings.js` (`canMark`), `src/statusRingModel.js` |
+| Vehicles | A token that lies under the others and carries the tokens that stand on it: a ship, a boat, a cart. | `tokens.setFloor`, and `tokens.list`, `tokens.onChange`, `tokens.place`, `tokens.cellSize` with a token's size, turn and library token in `tokens.list` | `setFloor` and a token's size and turn in `tokens.list`: fork branch `api/token-floor`, not proposed to Atlas yet. The library token (`assetId`) is in released Atlas since 0.25.0, as are the others. | In `develop`, behind the setting | `src/vehicles.js` (`FEATURE`, `canCarry`), `src/vehicleModel.js` |
 
-Last checked: 2026-12-22, against Atlas 0.24.0 (released) and the fork's branches named above.
+Last checked: 2026-12-29, against Atlas 0.25.0 (released 2026-12-28), a stock build in the Dev Sandbox. The fork's branches were last checked 2026-12-22.
+
+- **2026-12-29, Atlas 0.25.0 (`apiVersion` 0.3, `currentApi` 0.4):** `tokens.addMenuItem` is in released Atlas, and `tokens.list()` now gives each token's `assetId`, `imagePath` and `ringColour`. Not in 0.25.0: `tokens.addLook`, `tokens.setFloor`, and a token's size and turn in `tokens.list`. Both features stay XTM. Until this date the row said `addMenuItem` was Atlas PR 1016, open, and that the wider `tokens.list` was fork-only as a whole.
+- **2026-12-29, can status rings use `tokens.setColour` and leave XTM? No, not for the tokens ATM makes.** Tried on stock 0.25.0 with `setColour(ids, '#00ff00')`, the color read back from every token: a token with no ring (ATM's baked frame, or `look.ring: null`) shows nothing; a ring whose `colouring` is `'none'` shows nothing; a recoloring ring turns green; the player window shows what the GM's map shows; a downed token (a character at 0 hit points) is drawn grey, its ring and color too. So `setColour` marks only tokens that wear one of Atlas' recoloring rings, and the fork cannot drop `addLook` while ATM's tokens are baked. `src/statusRings.js` is unchanged.
 
 ## Which build of the fork has what
 
@@ -31,10 +34,13 @@ No single branch of the fork holds every function yet, so an XTM feature shows o
 
 | Vault | Atlas build | Has | Missing |
 | --- | --- | --- | --- |
-| Atlas Dev Sandbox | 0.23.1-beta.0 with the look, portraits and menu branches (`check/all-three`) | `addLook`, `addMenuItem` | `setFloor` in the API |
+| Atlas Dev Sandbox | stock 0.25.0, as released (since 2026-12-29) | `addMenuItem` | `addLook`, `setFloor` |
 | Atlas QA Sandbox | 0.25.0-beta.0 with the floor branch | `setFloor` | `addLook`, `addMenuItem` |
 
-So on 2026-12-22 status rings run in the Dev Sandbox and vehicles in the QA Sandbox, and no vault runs both.
+So since 2026-12-29 no sandbox runs status rings; vehicles run in the QA Sandbox.
+
+- **2026-12-29:** the Dev Sandbox got stock Atlas 0.25.0, to try ATM against unmodified Atlas, and a build of `claude/atm-atlas-0-25-compat`. Until then it ran 0.23.1-beta.0 with the look, portraits and menu branches (`check/all-three`: `addLook`, `addMenuItem`, no `setFloor`), where status rings ran. The whole vault as it was is in `~/Atlas Dev Sandbox backups/2026-12-29-before-atlas-0.25.0/`.
+- **2026-12-22:** status rings ran in the Dev Sandbox and vehicles in the QA Sandbox, and no vault ran both.
 
 - **2026-12-22:** the fork has a local branch `vibe` that holds every function in the register: Atlas Vibe's own branch `feature/player-window-touch` (Atlas 0.24.0, the touch table and `tokens.setFloor`) with `api/token-look-portraits` and `api/token-menu` merged in. Its API says 0.6. Typecheck, lint, the boundary check and the build pass; of 23,298 unit tests one fails, a sound library folder-watch test that fails the same way on `feature/player-window-touch`. It is not pushed and not installed in any vault yet, so the table above still holds.
 - **2026-12-22:** Vehicles is behind the setting (it was offered wherever `tokens.setFloor` existed) and in the list handed to `xtm.start`. Since 2026-12-21 the Campaign Vault runs a hand-copied test build from before that: Atlas Vibe 0.24.0 with `tokens.setFloor` (the fork's tag `touch-0.24.0-floor`) and ATM 0.1.7 with vehicles always on. When a released ATM replaces it there, vehicles need the setting switched on.

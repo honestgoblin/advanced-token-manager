@@ -122,7 +122,13 @@ module.exports = (obsidian, parts) => {
           // So may its statblock have been linked or unlinked there: Atlas' record says which it has now
           if (typeof place.statblock === 'string') this.linked = place.statblock;
         }
-        if (this.adopting === 'keep') await this.takeBytes(await this.store.bytes(this.recipe.imagePath), this.recipe.imagePath.slice(this.recipe.imagePath.lastIndexOf('/') + 1), true);
+        if (this.adopting === 'keep') {
+          // Atlas 0.25 and later keep the whole art beside the cropped picture: the studio starts from the whole
+          const whole = this.start.token.wholeArt;
+          this.wholeArt = typeof whole === 'string' && whole !== this.recipe.imagePath && (await this.app.vault.adapter.exists(whole));
+          const from = this.wholeArt ? whole : this.recipe.imagePath;
+          await this.takeBytes(await this.store.bytes(from), from.slice(from.lastIndexOf('/') + 1), true);
+        }
         else if (this.adopting) this.art = null;
         else if (this.editing) await this.takeBytes(await this.store.bytes(this.recipe.source), this.recipe.source, false);
         else if (this.start.file) await this.load(await this.start.file.arrayBuffer(), this.start.file.name, this.start.draft);

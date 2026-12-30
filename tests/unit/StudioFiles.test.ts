@@ -121,6 +121,59 @@ describe('a token Atlas holds and ATM did not make', () => {
   });
 });
 
+// Atlas 0.25 keeps a token's look in its record: these are records as its token creator and its
+// API wrote them in a vault on 0.25.0.
+describe('a token that carries an Atlas look (Atlas 0.25 and later)', () => {
+  const base = { format: 1, id: 'token-9-ui0001', type: 'token', name: 'Mage', tags: [], collection: 'Default', createdAt: 50, modifiedAt: 60, imagePath: 'atlas-vtt/assets/Mage_1798590264748_zcitlm.webp', thumbnailPath: 'atlas-vtt/assets/thumbnails/Mage-cd.webp' };
+  const fromCreator = { ...base, showRing: true, look: { over: { at: 0, width: 180 }, colour: '#086ddd', art: { picture: 'atlas-vtt/assets/look-Mage_1798590264748_pvulc4.png', scale: 1.5152, x: 0, y: 0 } } };
+  const namedRing = { ...base, showRing: true, look: { ring: 'atlas:iron-slim', colour: '#ff0000' } };
+  const studioToken = { id: base.id, name: 'Mage', tags: [], collection: 'Default', imagePath: base.imagePath };
+
+  it('wears no Atlas ring once the studio made its picture, also where its look named one', () => {
+    const edited = atlas.editedRecord(namedRing, studioToken, 2000);
+    expect(edited.showRing).toBe(false);
+    expect(edited.look).toEqual({ ring: null, colour: '#ff0000' });
+  });
+
+  it('drops what the look said of the art Atlas drew, and keeps the rest, also what a newer Atlas added', () => {
+    const edited = atlas.editedRecord({ ...fromCreator, look: { ...fromCreator.look, background: { colour: '#112233' }, effects: [], later: { any: 1 } } }, studioToken, 2000);
+    expect(edited.look).toEqual({ ring: null, colour: '#086ddd', effects: [], later: { any: 1 } });
+    expect(atlas.isTokenRecord(edited)).toBe(true);
+  });
+
+  it('gets no look where it had none: an older Atlas reads the switch alone', () => {
+    expect(atlas.editedRecord({ ...base, showRing: true }, studioToken, 2000)).not.toHaveProperty('look');
+    expect(atlas.editedRecord({ ...base, look: 'broken' }, studioToken, 2000).look).toBe('broken');
+    expect(atlas.tokenRecord(studioToken, 1000)).not.toHaveProperty('look');
+  });
+
+  it('opens in the studio from its whole art, and from its picture where the look names none', () => {
+    expect(atlas.wholeArtOf(fromCreator)).toBe('atlas-vtt/assets/look-Mage_1798590264748_pvulc4.png');
+    expect(atlas.wholeArtOf(namedRing)).toBe(base.imagePath);
+    expect(atlas.wholeArtOf(base)).toBe(base.imagePath);
+    expect(atlas.wholeArtOf({ ...base, look: { art: { picture: '' } } })).toBe(base.imagePath);
+  });
+
+  it('has Atlas\' ring by its look first, then by the older switch, then by Atlas\' default ring', () => {
+    expect(atlas.wearsRing(namedRing, 'atlas:iron')).toBe(true);
+    expect(atlas.wearsRing({ ...namedRing, showRing: false }, 'atlas:iron')).toBe(true);
+    expect(atlas.wearsRing({ ...base, showRing: true, look: { ring: null } }, 'atlas:iron')).toBe(false);
+    expect(atlas.wearsRing({ ...fromCreator, showRing: false }, 'atlas:iron')).toBe(false);
+    expect(atlas.wearsRing(fromCreator, 'atlas:iron')).toBe(true);
+    expect(atlas.wearsRing(fromCreator, null)).toBe(false);
+    expect(atlas.wearsRing(base, undefined)).toBe(true);
+    expect(atlas.wearsRing({ ...base, showRing: false }, undefined)).toBe(false);
+  });
+
+  it('never has its art named as Atlas names the pictures of a look, which Atlas may trash', () => {
+    expect(atlas.isAtlasLookPicture('atlas-vtt/assets/look-Mage_1798590264748_pvulc4.png')).toBe(true);
+    expect(atlas.isAtlasLookPicture('atlas-vtt/collections/QA/tokens/Monsters/look-Mage_1798590264748_pvulc4-2.webp')).toBe(true);
+    expect(atlas.isAtlasLookPicture('ATM/sources/look-Mage_1798590264748_pvulc4.png')).toBe(false);
+    expect(atlas.isAtlasLookPicture(base.imagePath)).toBe(false);
+    for (const name of ['look-Mage', 'look-', 'look', 'Look-out tower']) expect(atlas.isAtlasLookPicture(atlas.artPath(name, 'webp', 1798590264748, 0.123456))).toBe(false);
+  });
+});
+
 describe('Atlas\' ring on tokens already on a map', () => {
   const art = 'atlas-vtt/assets/Orc_9_orc001.webp';
   const map = (tokens: Record<string, unknown>): string => JSON.stringify({ version: 3, state: { grid: { size: 70 }, objects: { tokens, walls: {} } } });
