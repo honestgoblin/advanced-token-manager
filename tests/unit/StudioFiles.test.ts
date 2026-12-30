@@ -228,6 +228,26 @@ describe('a token whose cutout Atlas draws (experimental, Atlas 0.25 and later)'
   });
 });
 
+describe('a look changed in Atlas after ATM wrote it', () => {
+  const written = { ring: 'ring-9', colour: '#ff8000', art: { picture: 'ATM/looks/t/art_7.webp', scale: 1.2, x: 0, y: -0.1 }, over: { mask: 'ATM/looks/t/mask_7.png' }, background: null };
+
+  it('is told from the record by what the studio states, in the studio\'s words', () => {
+    expect(atlas.lookChanges(written, { look: written })).toEqual([]);
+    expect(atlas.lookChanges(written, { look: { ...written, ring: 'atlas:oak', colour: '#e93147', art: { ...written.art, scale: 1.5 } } })).toEqual(['ring', 'ring color', 'art']);
+    expect(atlas.lookChanges(written, { look: { ...written, over: null, background: { colour: '#112233' } } })).toEqual(['backdrop', 'cutout']);
+  });
+
+  it('is none where Atlas only wrote the same look down in another order, or added what ATM does not state', () => {
+    const again = { effects: [{ picture: 'fx.webp', span: 1.2, at: 'front' }], background: null, over: { mask: written.over.mask }, art: { y: -0.1, x: 0, scale: 1.2, picture: written.art.picture }, colour: '#ff8000', ring: 'ring-9' };
+    expect(atlas.lookChanges(written, { look: again })).toEqual([]);
+  });
+
+  it('is none for a token ATM wrote no look for, and all of it where the record has lost its look', () => {
+    expect(atlas.lookChanges(undefined, { look: written })).toEqual([]);
+    expect(atlas.lookChanges(written, {})).toEqual(['ring', 'ring color', 'art', 'cutout']);
+  });
+});
+
 describe('Atlas\' ring on tokens already on a map', () => {
   const art = 'atlas-vtt/assets/Orc_9_orc001.webp';
   const map = (tokens: Record<string, unknown>): string => JSON.stringify({ version: 3, state: { grid: { size: 70 }, objects: { tokens, walls: {} } } });

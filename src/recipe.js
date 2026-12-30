@@ -78,6 +78,8 @@ function readRecipe(value) {
   for (const key of ['tokenId', 'imagePath']) if (typeof value[key] === 'string' && value[key] !== '') recipe[key] = value[key];
   for (const key of ['createdAt', 'usedAt']) if (typeof value[key] === 'number') recipe[key] = value[key];
   if (value.adopted === true) recipe.adopted = true;
+  // The look ATM wrote into Atlas' record when the token was saved last, by which the studio tells what was changed in Atlas since
+  if (value.atlasLook && typeof value.atlasLook === 'object' && !Array.isArray(value.atlasLook)) recipe.atlasLook = value.atlasLook;
   // The statblock note the token links in Atlas, as it was when the token was last saved here: Atlas' record is what counts
   if (linkOf(value.statblock) !== '') recipe.statblock = value.statblock;
   // A vehicle (`vehicleModel.js`) keeps the shape of its picture, which says where its deck lies

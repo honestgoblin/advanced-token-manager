@@ -301,6 +301,26 @@ function cutoutLook(parts) {
   return look;
 }
 
+/** What of a look the studio states, each with the word the studio uses for it. */
+const LOOK_PARTS = [['ring', 'ring'], ['colour', 'ring color'], ['background', 'backdrop'], ['art', 'art'], ['over', 'cutout']];
+
+/**
+ * What of a token's look differs in Atlas' record from the look ATM wrote last, in the studio's
+ * words: the user changed it in Atlas since, and the next save here would put ATM's back. Nothing
+ * for a token ATM wrote no look for. A record that has lost its look differs in all of it.
+ */
+function lookChanges(written, record) {
+  if (!isLook(written)) return [];
+  const now = record && isLook(record.look) ? record.look : {};
+  return LOOK_PARTS.filter(([field]) => inOrder(written[field]) !== inOrder(now[field])).map(([, word]) => word);
+}
+
+/** A value as text with its keys in order, so that two looks are told apart by what they say and not by how Atlas wrote them down. */
+function inOrder(value) {
+  // "None" and nothing said count as the same: Atlas may leave out what ATM wrote as none
+  return JSON.stringify(value === undefined ? null : value, (_key, part) => (part && typeof part === 'object' && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a.localeCompare(b))) : part));
+}
+
 /** The opening of a frame as Atlas states a ring's: a circle in the picture's middle, in shares of its half width. */
 function ringOpening(opening) {
   return { x: 0, y: 0, radius: opening };
@@ -356,4 +376,4 @@ function isTokenRecord(record) {
     && typeof record.imagePath === 'string';
 }
 
-module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord, bakedLook, cutoutLook, ringOpening, ringSource, wholeArtOf, wearsRing, isAtlasLookPicture };
+module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord, bakedLook, cutoutLook, lookChanges, ringOpening, ringSource, wholeArtOf, wearsRing, isAtlasLookPicture };

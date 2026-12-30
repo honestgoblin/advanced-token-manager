@@ -53,6 +53,8 @@ module.exports = (obsidian, parts) => {
       // carried when the studio opened; only a link the user changed here is written on a save.
       this.recipe.statblock = linkOf(this.recipe.statblock);
       this.linked = '';
+      /** What of the token's look was changed in Atlas since ATM saved it; a save here puts ATM's back. */
+      this.changedInAtlas = [];
       // A new token starts with the template the last one used
       if (!this.editing && !this.start.recipe) this.recipe = { ...this.recipe, ...this.templateLook(store.lastTemplate) };
       /** The source picture as chosen: its bytes and kind, and whether it still has to be copied into the vault. */
@@ -121,6 +123,7 @@ module.exports = (obsidian, parts) => {
           Object.assign(this.recipe, place);
           // So may its statblock have been linked or unlinked there: Atlas' record says which it has now
           if (typeof place.statblock === 'string') this.linked = place.statblock;
+          this.changedInAtlas = await this.store.changedInAtlas(this.recipe);
         }
         if (this.adopting === 'keep') {
           // Atlas 0.25 and later keep the whole art beside the cropped picture: the studio starts from the whole

@@ -312,6 +312,13 @@ module.exports = (obsidian) => class Store {
     return { collection: found.collection, imagePath, folder: inAtlas === '' && imagePath === recipe.imagePath ? recipe.folder : inAtlas, statblock: statblocks.linkOf(found.record.statblockPath) };
   }
 
+  /** What of a token's look was changed in Atlas since ATM saved it (`atlasFiles.js` `lookChanges`), in the studio's words. */
+  async changedInAtlas(recipe) {
+    if (!recipe.tokenId || !recipe.atlasLook) return [];
+    const found = await this.recordOf(recipe.tokenId, recipe.collection);
+    return found && found.record ? atlas.lookChanges(recipe.atlasLook, found.record) : [];
+  }
+
   /**
    * The vault's statblocks, as Atlas knows one (`statblockNotes.js`): the notes a token can link, by
    * name. A note's properties come from Obsidian's cache; its text is read only where the cache
@@ -465,6 +472,9 @@ module.exports = (obsidian) => class Store {
     // The recipe names the link the record carries now, stated here or kept from Atlas
     if (statblocks.linkOf(record.statblockPath) !== '') kept.statblock = record.statblockPath;
     else delete kept.statblock;
+    // The look as written now, or none: what Atlas changes after this shows against it (`changedInAtlas`)
+    if (token.look) kept.atlasLook = record.look;
+    else delete kept.atlasLook;
     this.recipes = { ...this.recipes, [id]: kept };
     this.folders = tokens.withFolder(this.folders, kept.folder);
     this.lastCollection = record.collection;

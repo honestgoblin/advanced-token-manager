@@ -177,6 +177,40 @@ describe('a cutout token saved with the experiment on', () => {
     expect(looksOf(vault)).toEqual([]);
   });
 
+  it('says in the studio what was changed in Atlas since, before a save puts ATM\'s look back', async () => {
+    const { plugin, vault, notices } = await setUp();
+    await plugin.store.setNativeCutouts(true);
+    const frame = plugin.store.list('frame')[0]!;
+    const source = await plugin.store.keepSource('Scout', await bytesOf(blue), 'png');
+    const recipe = { name: 'Scout', tags: [], size: 1, collection: 'QA', folder: '', source, art: { zoom: 1.5, x: 0, y: 0 }, frame: { id: frame.id }, backdrop: null, cutout: SHAPE };
+    const parts = { frame, color: null, backdrop: null, box: { width: 2, height: 2, x: 0, y: 0 }, art: { data: await bytesOf(blue, 'image/webp'), extension: 'webp' }, mask: { data: await bytesOf(blue), extension: 'png' } };
+    const kept = await plugin.store.saveToken(recipe, await bytesOf(blue, 'image/webp'), 'webp', parts);
+    const shown = async (): Promise<HTMLElement> => {
+      document.body.replaceChildren();
+      await plugin.openStudio({ recipe: (plugin.store as unknown as { recipes: Record<string, object> }).recipes[kept.tokenId] });
+      const studio = document.querySelector<HTMLElement>('.atm-studio')!;
+      await vi.waitFor(() => expect(studio.textContent).toContain('Pull the token to move the art'));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return studio;
+    };
+    expect((await shown()).textContent).not.toContain('Changed in Atlas');
+
+    // The user gives the token another ring and color in Atlas' asset manager
+    const path = `atlas-vtt/collections/QA/tokens/${kept.tokenId}.json`;
+    const file = JSON.parse(String(vault.files.get(path))) as { atlasRecord: { look: Look } };
+    Object.assign(file.atlasRecord.look, { ring: 'atlas:oak', colour: '#e93147' });
+    vault.files.set(path, JSON.stringify(file));
+    const studio = await shown();
+    expect(studio.querySelector('.atm-studio__note')!.textContent).toContain('Changed in Atlas since you saved this token here: ring and ring color. Saving here puts ATM\'s version back; cancel to keep what Atlas has.');
+
+    // Saved all the same: ATM's look is back, and the next time nothing differs
+    [...studio.querySelectorAll<HTMLElement>('.atm-studio__step')].find((step) => step.textContent!.includes('Finish'))!.click();
+    [...studio.querySelectorAll<HTMLElement>('.atm-studio__foot button')].find((button) => button.textContent!.includes('Save token'))!.click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "Scout" is updated.'));
+    expect(lookOf(vault, kept)!.ring).toBe('ring-1');
+    expect((await shown()).textContent).not.toContain('Changed in Atlas');
+  });
+
   it('is saved as its picture alone, and says so, where Atlas refuses the frame', async () => {
     const { plugin, vault, notices, rings } = await setUp();
     await plugin.store.setNativeCutouts(true);
