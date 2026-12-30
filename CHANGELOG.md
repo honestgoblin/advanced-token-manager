@@ -11,20 +11,31 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ### Enhancements
 
+- Atlas 0.25: "Add a ring in ATM" and "Edit in ATM" on a token made in Atlas' "Create tokens" open the whole picture you gave Atlas, not the part Atlas cropped for its ring, so nothing is lost at the edges. The Picture step says so.
+- Atlas 0.25: "Edit existing Atlas Tokens" now knows which tokens wear a ring in Atlas when the ring was chosen in Atlas' new ring panel, or when you set Atlas to give new tokens no ring.
 - ATM now spells its words in American English throughout: "Frame color", "Color backdrop", "Favorites", "License", "Center the art again" and so on, in the studio, the side panel, pack windows and the README. Packs keep working as before: a pack made with an earlier version still shows its license.
 - Choose what to import from a pack. The window a pack opens in now lists its tokens, frames and backdrops as rows with a tick each, like "Make bulk tokens…". Everything you do not have yet starts ticked; untick what you do not want, or use "Tick all" and "Tick none" above each list. What is already in your library is shown dimmed and cannot be ticked. The button says how many pictures and tokens it will add. What you leave out stays on offer: open the pack again later and it is ticked, ready to add.
 - Tags of your own for each kind in a pack. Tokens, frames and backdrops each have a "Tags for…" field in the import window. What you type there is added to everything of that kind you import, besides the tags the pack gives it and the pack's name. For tokens, the tags of the chosen Atlas collection are shown as chips to click, as in "Make bulk tokens…".
 
+### Fixes
+
+- Atlas 0.25: a token no longer wears Atlas' ring over the frame ATM gave it. Atlas 0.25 keeps a token's ring in a new place, so "Add a ring in ATM" on a token that had a ring chosen in Atlas left that ring on, drawn over ATM's frame on the map and in the asset manager. ATM now takes it off there too. Save such a token in the studio once more and it is right.
+- Atlas 0.25: a token made in Atlas' "Create tokens" now shows the picture ATM made for it. Atlas 0.25 keeps the whole art of such a token beside the token and draws that, so after ATM added a frame the token still showed its old art, with no frame at all. ATM now hands the token over to its own picture. Atlas' backdrop and the part of the art that reached over Atlas' ring go with it, since ATM's picture holds what you set in the studio; the token's ring color and effects in Atlas are kept.
+- ATM no longer writes its picture over a file that Atlas 0.25 counts as its own and may remove.
+
 ### Known limits
+
+- On Atlas 0.25, after you add a frame to a token that is on an open map, ATM may still say that the open map shows Atlas' ring and ask you to close it and run "Take Atlas' ring off placed tokens". Atlas 0.25 takes the ring off placed tokens by itself, so you can dismiss the notice. On Atlas 0.24 and earlier it still holds.
+- When ATM frames a token made in Atlas 0.25's "Create tokens", the whole art Atlas kept for it stays in Atlas' assets folder, unused. ATM does not delete Atlas' files.
 
 - A frame or backdrop that a ticked token is made with is imported with that token and cannot be unticked while the token is ticked; its row says "Goes with a token you ticked." Untick the token first to leave its frame or backdrop out.
 - XTM features are ATM's experimental features that need functions Atlas' plugin API does not have in any release yet. They are off until you switch on "Experimental: XTM features" in ATM's settings, and with Atlas as you install it from the community plugins switching it on changes nothing. The settings list each XTM feature and say what your Atlas lacks for it; [docs/xtm.md](docs/xtm.md) says what each waits for.
-- Status rings show up only with an Atlas whose plugin API lets a companion draw on single tokens and add a row to a token's menu. No released Atlas can yet (0.24.0 cannot), so with those you will not see the row at all, also with XTM features switched on. ATM asks Atlas for the functions themselves and never goes around the API.
+- Status rings show up only with an Atlas whose plugin API lets a companion draw on single tokens and add a row to a token's menu. No released Atlas can yet (0.25.0 cannot), so with those you will not see the row at all, also with XTM features switched on. ATM asks Atlas for the functions themselves and never goes around the API.
 - A token wears one status ring at a time. A new color replaces the old one.
 - Players who join through Atlas Online in a browser do not see status rings: Atlas sends them a token's art and its own ring color only. The player window on your own computer shows them.
 - Which token wears which ring is kept in ATM's data, not in the map. A copy of a ringed token starts without a ring, a map moved to another vault arrives without its rings, and with ATM switched off the rings are not drawn; they come back when it is switched on.
 - The row sits among Atlas' own rows of the token's menu and opens a window: Atlas' API gives a companion one row there, with no colors inside the menu itself.
-- Vehicles need "Experimental: XTM features" switched on in ATM's settings, and show up only with an Atlas whose plugin API can keep a token on the floor. No released Atlas can yet (0.24.0 cannot), so with those you will not see the buttons at all, also with XTM features switched on. ATM asks Atlas for the function itself and never goes around the API.
+- Vehicles need "Experimental: XTM features" switched on in ATM's settings, and show up only with an Atlas whose plugin API can keep a token on the floor. No released Atlas can yet (0.25.0 cannot), so with those you will not see the buttons at all, also with XTM features switched on. ATM asks Atlas for the function itself and never goes around the API.
 - The highlighted surface says who is carried, not what you can click: a click on a sail over the water still takes the vehicle, since Atlas decides which token a click reaches. A vehicle made before there was a highlight carries by its whole picture until you open it and mark one.
 - A vehicle carries tokens. Drawings, texts, pins, walls, lights that are not on a token and fog stay where they are on the map.
 - A vehicle does not travel in a pack as a vehicle.

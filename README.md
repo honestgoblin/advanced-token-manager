@@ -55,7 +55,7 @@ ATM writes Atlas' token files itself. Should a later Atlas change how it stores 
 
 ## Atlas versions
 
-Tested with Atlas VTT 0.23.0. ATM uses only the files Atlas keeps its tokens in, never Atlas' inner workings, and those files are read the same way in 0.22.1 and 0.23.0. What Atlas' plugin API would have to offer for ATM to do more is collected in [docs/atlas-requests.md](docs/atlas-requests.md).
+Tested with Atlas VTT 0.25.0: making, editing and bulk-making tokens, importing a pack, the place-on-map card, a statblock link, a moving token, the initiative list and the player window. ATM uses only the files Atlas keeps its tokens in and Atlas' plugin API, never Atlas' inner workings. Those files are read the same way from 0.22.1 on; since 0.25.0 a token can also carry a look (Atlas' own ring, backdrop and art placement), which ATM reads and keeps out of the way of a frame it bakes in. What Atlas' plugin API would have to offer for ATM to do more is collected in [docs/atlas-requests.md](docs/atlas-requests.md).
 
 ## Experimental features (XTM)
 
