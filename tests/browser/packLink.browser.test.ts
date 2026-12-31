@@ -98,7 +98,7 @@ describe('a pack from a pasted link', () => {
       expect(linkWindow()).toBeNull();
       // The file was asked for, never the share page
       expect(one.asked.map((asked) => asked.url)).toEqual([file, file]);
-      expect(review()!.querySelector('.modal-title')!.textContent).toBe('Pack: Caves');
+      expect(review()!.querySelector('.modal-title')!.textContent).toBe('Import pack: Caves');
       expect([...review()!.querySelectorAll('dd')].map((fact) => fact.textContent)).toEqual(['Honest Goblin', 'CC BY 4.0']);
       expect(one.store.list('backdrop')).toHaveLength(0);
       byText(review()!, 'button', 'Add 2 pictures to my library').click();
@@ -130,7 +130,7 @@ describe('a pack from a pasted link', () => {
 
     paste(one.panel, direct);
     await vi.waitFor(() => expect(review()).not.toBeNull());
-    expect(review()!.querySelector('.modal-title')!.textContent).toBe('Pack: Caves');
+    expect(review()!.querySelector('.modal-title')!.textContent).toBe('Import pack: Caves');
     expect(one.store.list('backdrop')).toHaveLength(0);
   });
 

@@ -129,7 +129,8 @@ export class Vault {
       for (const other of [...this.files.keys(), ...this.folders]) {
         if (other.startsWith(`${path}/`)) folders.add(`${path}/${other.slice(path.length + 1).split('/')[0]}`);
       }
-      return { files: [], folders: [...folders].filter((folder) => !this.files.has(folder)) };
+      const files = [...this.files.keys()].filter((other) => other.startsWith(`${path}/`) && !other.slice(path.length + 1).includes('/'));
+      return { files, folders: [...folders].filter((folder) => !this.files.has(folder)) };
     },
     getResourcePath: (path: string): string => {
       const data = this.files.get(path);
@@ -145,12 +146,17 @@ type Change<T> = (value: T) => void;
 class Setting {
   private row: HTMLElement;
   private controls: HTMLElement;
+  /** Obsidian's own names for a row's description and its controls. */
+  descEl: HTMLElement;
+  controlEl: HTMLElement;
 
   constructor(host: HTMLElement) {
     this.row = make(host, 'div', { cls: 'setting-item' });
     make(this.row, 'div', { cls: 'setting-item-name' });
     make(this.row, 'div', { cls: 'setting-item-description' });
     this.controls = make(this.row, 'div', { cls: 'setting-item-control' });
+    this.descEl = this.row.querySelector('.setting-item-description')!;
+    this.controlEl = this.controls;
   }
 
   setName(name: string): this { this.row.dataset.name = name; this.row.querySelector('.setting-item-name')!.textContent = name; return this; }
@@ -158,6 +164,7 @@ class Setting {
 
   private input<T>(element: HTMLInputElement | HTMLSelectElement, read: () => T, write: (value: T) => void, build: (component: Record<string, unknown>) => void, event = 'input'): this {
     const component: Record<string, unknown> = {
+      inputEl: element,
       setValue: (value: T) => { write(value); return component; },
       setDisabled: (off: boolean) => { element.disabled = off; return component; },
       setLimits: (min: number, max: number, step: number) => { Object.assign(element, { min: String(min), max: String(max), step: String(step) }); return component; },
@@ -224,6 +231,7 @@ export function standInObsidian(): { obsidian: Record<string, unknown>; notices:
     constructor(public app: unknown) { this.modalEl.className = 'modal'; }
     onOpen(): void | Promise<void> {}
     onClose(): void {}
+    setTitle(title: string): this { this.titleEl.textContent = title; return this; }
     /** Answers when `onOpen` has run, so that a test can wait for a window that reads files as it opens. */
     open(): Promise<void> {
       document.body.appendChild(this.modalEl);
@@ -255,8 +263,9 @@ export function standInObsidian(): { obsidian: Record<string, unknown>; notices:
   class ItemView { contentEl = document.createElement('div'); constructor(public leaf: unknown) {} }
   class Notice { constructor(text: string) { notices.push(text); } }
   class Menu { addItem(): this { return this; } showAtMouseEvent(): void {} }
+  class PluginSettingTab { containerEl = document.createElement('div'); constructor(public app: unknown, public plugin: unknown) {} }
 
-  return { obsidian: { Modal, FuzzySuggestModal, ItemView, Notice, Menu, Setting, TFile }, notices, open: () => opened };
+  return { obsidian: { Modal, FuzzySuggestModal, ItemView, Notice, Menu, PluginSettingTab, Setting, TFile }, notices, open: () => opened };
 }
 
 /** A plugin as Obsidian hands one to its code, on a vault in memory. The frames ATM brings lie in the plugin's folder, or with `carried` inside the plugin as in a release. */
@@ -292,6 +301,8 @@ export async function standInPlugin(vault: Vault, carried = false): Promise<Reco
     saveData: async (value: unknown) => { data = JSON.parse(JSON.stringify(value)); },
     registerView: () => {},
     registerEvent: () => {},
+    register: () => {},
+    addSettingTab: () => {},
     addRibbonIcon: () => {},
     addCommand: () => {},
   };

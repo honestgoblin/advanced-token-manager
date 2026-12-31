@@ -121,6 +121,147 @@ describe('a token Atlas holds and ATM did not make', () => {
   });
 });
 
+// Atlas 0.25 keeps a token's look in its record: these are records as its token creator and its
+// API wrote them in a vault on 0.25.0.
+describe('a token that carries an Atlas look (Atlas 0.25 and later)', () => {
+  const base = { format: 1, id: 'token-9-ui0001', type: 'token', name: 'Mage', tags: [], collection: 'Default', createdAt: 50, modifiedAt: 60, imagePath: 'atlas-vtt/assets/Mage_1798590264748_zcitlm.webp', thumbnailPath: 'atlas-vtt/assets/thumbnails/Mage-cd.webp' };
+  const fromCreator = { ...base, showRing: true, look: { over: { at: 0, width: 180 }, colour: '#086ddd', art: { picture: 'atlas-vtt/assets/look-Mage_1798590264748_pvulc4.png', scale: 1.5152, x: 0, y: 0 } } };
+  const namedRing = { ...base, showRing: true, look: { ring: 'atlas:iron-slim', colour: '#ff0000' } };
+  const studioToken = { id: base.id, name: 'Mage', tags: [], collection: 'Default', imagePath: base.imagePath };
+
+  it('wears no Atlas ring once the studio made its picture, also where its look named one', () => {
+    const edited = atlas.editedRecord(namedRing, studioToken, 2000);
+    expect(edited.showRing).toBe(false);
+    expect(edited.look).toEqual({ ring: null, colour: '#ff0000' });
+  });
+
+  it('drops what the look said of the art Atlas drew, and keeps the rest, also what a newer Atlas added', () => {
+    const edited = atlas.editedRecord({ ...fromCreator, look: { ...fromCreator.look, background: { colour: '#112233' }, effects: [], later: { any: 1 } } }, studioToken, 2000);
+    expect(edited.look).toEqual({ ring: null, colour: '#086ddd', effects: [], later: { any: 1 } });
+    expect(atlas.isTokenRecord(edited)).toBe(true);
+  });
+
+  it('gets no look where it had none: an older Atlas reads the switch alone', () => {
+    expect(atlas.editedRecord({ ...base, showRing: true }, studioToken, 2000)).not.toHaveProperty('look');
+    expect(atlas.editedRecord({ ...base, look: 'broken' }, studioToken, 2000).look).toBe('broken');
+    expect(atlas.tokenRecord(studioToken, 1000)).not.toHaveProperty('look');
+  });
+
+  it('opens in the studio from its whole art, and from its picture where the look names none', () => {
+    expect(atlas.wholeArtOf(fromCreator)).toBe('atlas-vtt/assets/look-Mage_1798590264748_pvulc4.png');
+    expect(atlas.wholeArtOf(namedRing)).toBe(base.imagePath);
+    expect(atlas.wholeArtOf(base)).toBe(base.imagePath);
+    expect(atlas.wholeArtOf({ ...base, look: { art: { picture: '' } } })).toBe(base.imagePath);
+  });
+
+  it('has Atlas\' ring by its look first, then by the older switch, then by Atlas\' default ring', () => {
+    expect(atlas.wearsRing(namedRing, 'atlas:iron')).toBe(true);
+    expect(atlas.wearsRing({ ...namedRing, showRing: false }, 'atlas:iron')).toBe(true);
+    expect(atlas.wearsRing({ ...base, showRing: true, look: { ring: null } }, 'atlas:iron')).toBe(false);
+    expect(atlas.wearsRing({ ...fromCreator, showRing: false }, 'atlas:iron')).toBe(false);
+    expect(atlas.wearsRing(fromCreator, 'atlas:iron')).toBe(true);
+    expect(atlas.wearsRing(fromCreator, null)).toBe(false);
+    expect(atlas.wearsRing(base, undefined)).toBe(true);
+    expect(atlas.wearsRing({ ...base, showRing: false }, undefined)).toBe(false);
+  });
+
+  it('never has its art named as Atlas names the pictures of a look, which Atlas may trash', () => {
+    expect(atlas.isAtlasLookPicture('atlas-vtt/assets/look-Mage_1798590264748_pvulc4.png')).toBe(true);
+    expect(atlas.isAtlasLookPicture('atlas-vtt/collections/QA/tokens/Monsters/look-Mage_1798590264748_pvulc4-2.webp')).toBe(true);
+    expect(atlas.isAtlasLookPicture('ATM/sources/look-Mage_1798590264748_pvulc4.png')).toBe(false);
+    expect(atlas.isAtlasLookPicture(base.imagePath)).toBe(false);
+    for (const name of ['look-Mage', 'look-', 'look', 'Look-out tower']) expect(atlas.isAtlasLookPicture(atlas.artPath(name, 'webp', 1798590264748, 0.123456))).toBe(false);
+  });
+});
+
+describe('a token whose cutout Atlas draws (experimental, Atlas 0.25 and later)', () => {
+  const opening = 0.8;
+  const inFrames = (width: number, height: number, x: number, y: number) => ({ width: width / recipes.frameWidth(opening), height: height / recipes.frameWidth(opening), x: x / recipes.frameWidth(opening), y: y / recipes.frameWidth(opening) });
+  const parts = { ring: 'ring-9', color: '#ff8000', box: inFrames(recipes.STAGE, recipes.STAGE, 0, 0), art: 'ATM/looks/token-5-abc123/art_7.webp', mask: 'ATM/looks/token-5-abc123/mask_7.png', backdrop: null };
+
+  it('states the frame as a ring, the art as whole art measured in frame widths, and the cutout as a mask over it', () => {
+    const look = atlas.studioLook(parts);
+    expect(look).toEqual({ ring: 'ring-9', colour: '#ff8000', art: { picture: parts.art, scale: 1.648, x: 0, y: 0 }, over: { mask: parts.mask }, background: null });
+    // Atlas takes art from half a token wide to three
+    expect(look.art.scale).toBeGreaterThanOrEqual(0.5);
+    expect(look.art.scale).toBeLessThanOrEqual(3);
+  });
+
+  it('measures art that shows only a part of the stage by its longer side, and moves it to where that part lies', () => {
+    // A cutout that rises half a disc over the top: the disc and what is above it
+    const look = atlas.studioLook({ ...parts, box: inFrames(1.06, 1.53, 0, -0.235) });
+    expect(look.art).toEqual({ picture: parts.art, scale: 1.2607, x: 0, y: -0.1936 });
+  });
+
+  it('states no cutout for a token that has none, and no ring for a token without a frame', () => {
+    expect(atlas.studioLook({ ...parts, mask: null })).toEqual({ ring: 'ring-9', colour: '#ff8000', art: { picture: parts.art, scale: 1.648, x: 0, y: 0 }, over: null, background: null });
+    // Without a ring nothing rises over anything, and the token's disc is the token's whole width
+    expect(atlas.studioLook({ ring: null, color: null, box: { width: 1, height: 1.5, x: 0, y: -0.25 }, art: parts.art, mask: null, backdrop: { color: '#112233' } })).toEqual({ ring: null, art: { picture: parts.art, scale: 1.5, x: 0, y: -0.25 }, over: null, background: { colour: '#112233' } });
+  });
+
+  it('leaves no ring color of an older look on a token whose new look states none', () => {
+    const existing = { ...atlas.tokenRecord({ ...token, look: atlas.studioLook(parts) }, 1000), };
+    existing.look = { ...existing.look, effects: [{ picture: 'fx.webp', span: 1.2, at: 'front' }] };
+    const record = atlas.editedRecord(existing, { ...token, look: atlas.studioLook({ ...parts, ring: null, color: null, mask: null }) }, 2000);
+    expect(record.look).not.toHaveProperty('colour');
+    expect(record.look.effects).toEqual(existing.look.effects);
+  });
+
+  it('names a backdrop as Atlas names a background, and no color for a frame that takes none', () => {
+    expect(atlas.studioLook({ ...parts, backdrop: { color: '#112233' } }).background).toEqual({ colour: '#112233' });
+    expect(atlas.studioLook({ ...parts, backdrop: { picture: 'ATM/backdrops/swamp.webp' } }).background).toEqual({ picture: 'ATM/backdrops/swamp.webp' });
+    expect(atlas.studioLook({ ...parts, color: null })).not.toHaveProperty('colour');
+  });
+
+  it('names the frame to Atlas by a source of its own and its opening as a circle in the picture\'s middle', () => {
+    expect(atlas.ringSource('frame-1-abc')).toBe('advanced-token-manager:frame-1-abc');
+    expect(atlas.ringOpening(0.8)).toEqual({ x: 0, y: 0, radius: 0.8 });
+  });
+
+  it('is written into a new token\'s record beside the picture, which older readers still show', () => {
+    const look = atlas.studioLook(parts);
+    const record = atlas.tokenRecord({ ...token, look }, 1000);
+    expect(record.look).toEqual(look);
+    expect(record.imagePath).toBe(token.imagePath);
+    expect(record.showRing).toBe(false);
+    expect(atlas.wearsRing(record, null)).toBe(true);
+    expect(atlas.isTokenRecord(record)).toBe(true);
+  });
+
+  it('replaces the look of a token saved again and keeps what Atlas added to the old one', () => {
+    const existing = { ...atlas.tokenRecord(token, 1000), look: { ring: 'atlas:iron', art: { picture: 'atlas-vtt/assets/look-old_1798590688892_ab12.webp', scale: 1, x: 0.1, y: 0 }, over: 'top', effects: [{ picture: 'fx.webp', span: 1.2, at: 'front' }] } };
+    const record = atlas.editedRecord(existing, { ...token, look: atlas.studioLook(parts) }, 2000);
+    expect(record.look).toEqual({ ...atlas.studioLook(parts), effects: existing.look.effects });
+  });
+
+  it('gives way to the picture alone when the token is saved without a look again', () => {
+    const existing = atlas.tokenRecord({ ...token, look: atlas.studioLook(parts) }, 1000);
+    const record = atlas.editedRecord(existing, token, 2000);
+    expect(record.look).toEqual({ ring: null, colour: '#ff8000' });
+    expect(atlas.wearsRing(record, 'atlas:iron')).toBe(false);
+  });
+});
+
+describe('a look changed in Atlas after ATM wrote it', () => {
+  const written = { ring: 'ring-9', colour: '#ff8000', art: { picture: 'ATM/looks/t/art_7.webp', scale: 1.2, x: 0, y: -0.1 }, over: { mask: 'ATM/looks/t/mask_7.png' }, background: null };
+
+  it('is told from the record by what the studio states, in the studio\'s words', () => {
+    expect(atlas.lookChanges(written, { look: written })).toEqual([]);
+    expect(atlas.lookChanges(written, { look: { ...written, ring: 'atlas:oak', colour: '#e93147', art: { ...written.art, scale: 1.5 } } })).toEqual(['ring', 'ring color', 'art']);
+    expect(atlas.lookChanges(written, { look: { ...written, over: null, background: { colour: '#112233' } } })).toEqual(['backdrop', 'cutout']);
+  });
+
+  it('is none where Atlas only wrote the same look down in another order, or added what ATM does not state', () => {
+    const again = { effects: [{ picture: 'fx.webp', span: 1.2, at: 'front' }], background: null, over: { mask: written.over.mask }, art: { y: -0.1, x: 0, scale: 1.2, picture: written.art.picture }, colour: '#ff8000', ring: 'ring-9' };
+    expect(atlas.lookChanges(written, { look: again })).toEqual([]);
+  });
+
+  it('is none for a token ATM wrote no look for, and all of it where the record has lost its look', () => {
+    expect(atlas.lookChanges(undefined, { look: written })).toEqual([]);
+    expect(atlas.lookChanges(written, {})).toEqual(['ring', 'ring color', 'art', 'cutout']);
+  });
+});
+
 describe('Atlas\' ring on tokens already on a map', () => {
   const art = 'atlas-vtt/assets/Orc_9_orc001.webp';
   const map = (tokens: Record<string, unknown>): string => JSON.stringify({ version: 3, state: { grid: { size: 70 }, objects: { tokens, walls: {} } } });

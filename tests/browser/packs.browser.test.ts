@@ -66,13 +66,20 @@ function type(name: string, value: string, root: () => HTMLElement = dialog): vo
   input.dispatchEvent(new Event('input'));
 }
 const choose = (name: string): void => dialog().querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+/** The ticks of a pack's review: what each adds, whether it is ticked and whether it is held as it is. */
+const ticks = (): [string, boolean, boolean][] => [...dialog().querySelectorAll<HTMLInputElement>('.atm-pack__rows input[type=checkbox]')].map((tick) => [tick.getAttribute('aria-label')!, tick.checked, tick.disabled]);
+function tick(name: string, on: boolean): void {
+  const box = dialog().querySelector<HTMLInputElement>(`.atm-pack__rows input[aria-label="Add ${name}"]`)!;
+  box.checked = on;
+  box.dispatchEvent(new Event('change'));
+}
 const count = (): string => dialog().querySelector('.atm-pack__count')!.textContent!;
 
 /** Fills in the pack "Workshop", exports it into the vault and answers the zip's bytes. */
 async function written(one: User): Promise<ArrayBuffer> {
   type('Pack name', 'Workshop');
   type('Made by', 'Ryan');
-  type('Licence', 'Personal use only');
+  type('License', 'Personal use only');
   byText(dialog(), 'button', 'Export pack').click();
   await vi.waitFor(() => expect(one.vault.files.has(FILE)).toBe(true));
   return one.vault.files.get(FILE) as ArrayBuffer;
@@ -146,9 +153,10 @@ describe('a pack of frames and backdrops', () => {
 
     const other = await user();
     await other.parts.openPack(other.app, other.store, data);
-    expect(dialog().querySelector('.modal-title')!.textContent).toBe('Pack: Workshop');
+    expect(dialog().querySelector('.modal-title')!.textContent).toBe('Import pack: Workshop');
     expect([...dialog().querySelectorAll('dd')].map((fact) => fact.textContent)).toEqual(['Ryan', 'Personal use only']);
-    expect([...dialog().querySelectorAll('.atm-tile__name')].map((name) => name.textContent)).toEqual(['Brass Cogs', 'Cave']);
+    expect([...dialog().querySelectorAll('.atm-pack__name')].map((name) => name.textContent)).toEqual(['Brass Cogs', 'Cave']);
+    expect(ticks()).toEqual([['Add Brass Cogs', true, false], ['Add Cave', true, false]]);
     byText(dialog(), 'button', 'Add 2 pictures to my library').click();
     await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame and 1 backdrop from "Workshop".'));
 
@@ -159,6 +167,30 @@ describe('a pack of frames and backdrops', () => {
     const source = one.store.list('frame').find((entry) => entry.name === 'Brass Cogs')!;
     expect(bytesAt(other, `ATM/frames/${frame.file}`)).toEqual(bytesAt(one, `ATM/frames/${source.file}`));
     expect(other.store.list('frame').some((entry) => entry.name === 'Oak Wreath')).toBe(false);
+  });
+
+  it('adds only what stays ticked, each kind with the tags typed for it, and offers the rest the next time', async () => {
+    const data = await exported(await maker());
+    const other = await user();
+    await other.parts.openPack(other.app, other.store, data);
+    tick('Cave', false);
+    expect(byText(dialog(), 'button', 'Add 1 picture to my library')).toBeTruthy();
+    byText(dialog(), 'button', 'Tick none').click();
+    expect((byText(dialog(), 'button', 'Nothing ticked') as HTMLButtonElement).disabled).toBe(true);
+    dialog().querySelector<HTMLElement>('button[aria-label="Tick all frames"]')!.click();
+    type('Tags for frames', 'Brass, clockwork');
+    type('Tags for backdrops', 'underground');
+    byText(dialog(), 'button', 'Add 1 picture to my library').click();
+    await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame and 0 backdrops from "Workshop".'));
+    expect(other.store.list('frame').find((entry) => entry.name === 'Brass Cogs')!.tags).toEqual(['steampunk', 'brass', 'clockwork', 'workshop']);
+    expect(other.store.list('backdrop')).toHaveLength(0);
+
+    await other.parts.openPack(other.app, other.store, data);
+    expect(ticks()).toEqual([['Add Brass Cogs', false, true], ['Add Cave', true, false]]);
+    expect(count()).toBe('1 already in your library.');
+    type('Tags for backdrops', 'underground');
+    byText(dialog(), 'button', 'Add 1 picture to my library').click();
+    await vi.waitFor(() => expect(other.store.list('backdrop')[0]?.tags).toEqual(['dark', 'underground', 'workshop']));
   });
 
   it('adds nothing a second time', async () => {
@@ -285,6 +317,98 @@ describe('a pack with tokens', () => {
     await vi.waitFor(() => expect(studio().querySelector('.atm-studio__shown canvas')).not.toBeNull());
     byText(studio(), '.atm-studio__step', 'Frame').click();
     expect(studio().querySelector('button[aria-label="Brass Cogs"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('arrives as an Atlas look on an Atlas that takes rings: drawn again from its source, with its frame as a ring', async () => {
+    const one = await maker();
+    await goblin(one);
+    await new one.parts.PackExport(one.app, one.store).open();
+    choose('Goblin Scout');
+    const data = await written(one);
+
+    const other = await user('Home');
+    const added: { id: string; source: string }[] = [];
+    (other.app as { plugins?: unknown }).plugins = { plugins: { 'atlas-vtt': { api: { rings: {
+      list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
+      add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
+    } } } } };
+    await other.parts.openPack(other.app, other.store, data);
+    byText(dialog(), 'button', 'Add 1 picture and 1 token to my library').click();
+    await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame and 1 token from "Workshop".'));
+
+    const [recipe] = Object.values(other.store.recipes);
+    const frame = other.store.list('frame').find((entry) => entry.name === 'Brass Cogs')!;
+    expect(added).toEqual([{ id: 'ring-1', source: `advanced-token-manager:${frame.id}` }]);
+    const recordPath = `atlas-vtt/collections/Home/tokens/${recipe!.tokenId}.json`;
+    const look = parseRecordFile(String(other.vault.files.get(recordPath)), recordPath)!.record!.look as { ring: string; over: null; art: { picture: string } };
+    expect(look).toMatchObject({ ring: 'ring-1', over: null, background: null });
+    expect(look.art.picture).toMatch(new RegExp(`^ATM/looks/${recipe!.tokenId}/art_\\d+\\.webp$`));
+    expect(other.vault.files.has(look.art.picture)).toBe(true);
+    // The finished picture the pack brought stays the token's picture
+    expect(other.vault.files.has(recipe!.imagePath)).toBe(true);
+  });
+
+  it('arrives with its backdrop picture as the look\'s background, named where that picture lies in this library', async () => {
+    const one = await maker();
+    const file = new File([await png('#b01e1e', false)], 'cave_troll.png', { type: 'image/png' });
+    await one.plugin.openStudio({ file });
+    byText(studio(), '.atm-studio__step', 'Background').click();
+    studio().querySelector<HTMLElement>('button[aria-label="Cave"]')!.click();
+    byText(studio(), '.atm-studio__step', 'Frame').click();
+    studio().querySelector<HTMLElement>('button[aria-label="Brass Cogs"]')!.click();
+    byText(studio(), '.atm-studio__step', 'Finish').click();
+    type('Name', 'Cave Troll', studio);
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(Object.values(one.store.recipes)).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelector('.atm-studio')).toBeNull());
+    await new one.parts.PackExport(one.app, one.store).open();
+    choose('Cave Troll');
+    expect(count()).toBe('2 pictures and 1 token chosen.');
+    const data = await written(one);
+
+    const other = await user('Home');
+    const added: { id: string; source: string }[] = [];
+    (other.app as { plugins?: unknown }).plugins = { plugins: { 'atlas-vtt': { api: { rings: {
+      list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
+      add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
+    } } } } };
+    await other.parts.openPack(other.app, other.store, data);
+    byText(dialog(), 'button', 'Add 2 pictures and 1 token to my library').click();
+    await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame, 1 backdrop and 1 token from "Workshop".'));
+
+    const [recipe] = Object.values(other.store.recipes);
+    const recordPath = `atlas-vtt/collections/Home/tokens/${recipe!.tokenId}.json`;
+    const look = parseRecordFile(String(other.vault.files.get(recordPath)), recordPath)!.record!.look as { ring: string; background: { picture: string } };
+    expect(look.ring).toBe('ring-1');
+    // The backdrop the pack brought, as a file of this vault
+    expect(look.background.picture).toMatch(/^ATM\/backdrops\/Cave_.*\.png$/);
+    expect(new Uint8Array(other.vault.files.get(look.background.picture) as ArrayBuffer)).toEqual(new Uint8Array(await png('#221a14', false)));
+  });
+
+  it('holds a ticked token\'s frame ticked, lets both go together, and tags the token as typed', async () => {
+    const one = await maker();
+    const made = await goblin(one);
+    await new one.parts.PackExport(one.app, one.store).open();
+    choose('Goblin Scout');
+    const data = await written(one);
+
+    const other = await user('Home');
+    await other.parts.openPack(other.app, other.store, data);
+    expect(ticks()).toEqual([['Add Goblin Scout', true, false], ['Add Brass Cogs', true, true]]);
+    expect(dialog().textContent).toContain('Goes with a token you ticked.');
+    tick('Goblin Scout', false);
+    expect(ticks()).toEqual([['Add Goblin Scout', false, false], ['Add Brass Cogs', true, false]]);
+    tick('Brass Cogs', false);
+    expect((byText(dialog(), 'button', 'Nothing ticked') as HTMLButtonElement).disabled).toBe(true);
+    tick('Goblin Scout', true);
+    expect(ticks()).toEqual([['Add Goblin Scout', true, false], ['Add Brass Cogs', true, true]]);
+    type('Tags for tokens', 'Ambush, scout');
+    byText(dialog(), 'button', 'Add 1 picture and 1 token to my library').click();
+    await vi.waitFor(() => expect(Object.values(other.store.recipes)).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelector('.atm-pack')).toBeNull());
+    const [recipe] = Object.values(other.store.recipes);
+    expect(recipe!.tags).toEqual([...made.tags, 'Ambush', 'scout', 'Workshop']);
+    expect(recipe!.frame).toEqual({ id: other.store.list('frame')[other.store.list('frame').length - 1]!.id });
   });
 
   it('adds a token once, and gives one added later the frame that came before', async () => {

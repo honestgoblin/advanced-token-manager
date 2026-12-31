@@ -684,10 +684,6 @@
   margin: 0;
 }
 
-.atm-pack .atm-tile.is-there {
-  opacity: 0.45;
-}
-
 .atm-pack-link__url {
   width: 100%;
 }
@@ -785,7 +781,7 @@
   margin: var(--size-2-2) 0 var(--size-4-2);
 }
 
-/* The brush's two colours, as they mark the picture. */
+/* The brush's two colors, as they mark the picture. */
 .atm-mask__tools [data-mode]::before {
   display: inline-block;
   width: 0.7em;
@@ -826,7 +822,7 @@
 
 /* As tall as the window allows, so that the whole picture shows; zoomed in, it scrolls. */
 .atm-mask__well {
-  /* The picture is centred by its own margins: centred by the well, a zoomed picture's top and left could not be scrolled to */
+  /* The picture is centered by its own margins: centered by the well, a zoomed picture's top and left could not be scrolled to */
   display: flex;
   flex: 1 1 320px;
   box-sizing: border-box;
@@ -884,8 +880,41 @@
   cursor: grabbing;
 }
 
-.modal.atm-intake {
+.modal.atm-intake,
+.modal.atm-pack-import {
   width: min(860px, 92vw);
+}
+
+/* A pack's review: rows as in bulk token creation, several side by side, each kind in a list of its own. */
+.atm-pack__rows {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  max-height: 36vh;
+}
+
+.atm-pack__rows .atm-intake__row {
+  grid-template-columns: auto 48px 1fr;
+  gap: var(--size-4-2);
+}
+
+.atm-pack__rows .atm-intake__shown {
+  width: 48px;
+  height: 48px;
+}
+
+.atm-pack__about {
+  display: grid;
+  gap: var(--size-2-1);
+  min-width: 0;
+}
+
+.atm-pack__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atm-pack__rows .atm-intake__state:empty {
+  display: none;
 }
 
 .atm-intake__rows {
@@ -1033,4 +1062,100 @@
   margin-left: var(--size-2-3);
   opacity: 0.6;
   font-size: var(--font-ui-smaller);
+}
+
+/* Status rings (experimental): the window of colors */
+.atm-status-ring__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+.atm-status-ring__color {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 6px solid var(--atm-ring-color);
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--background-modifier-border), inset 0 0 0 1px var(--background-modifier-border);
+  cursor: pointer;
+}
+
+.atm-status-ring__color.is-on {
+  background: var(--atm-ring-color);
+}
+
+.atm-status-ring__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.atm-status-ring__more .mod-warning {
+  margin-left: auto;
+}
+
+/* The vehicle window: the picture under a grid of its squares, with the deck painted over it */
+.modal.atm-vehicle {
+  width: min(820px, 92vw);
+}
+
+.atm-vehicle__sheet {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-m);
+  background: #3b6f8f;
+}
+
+.atm-vehicle__canvas {
+  max-width: 100%;
+  height: auto;
+  touch-action: none;
+  /* The window draws the brush as a ring of its own width */
+  cursor: none;
+}
+
+/* A rectangle is dragged from a corner: the cross says where it starts */
+.atm-vehicle__canvas.is-rectangle {
+  cursor: crosshair;
+}
+
+.atm-vehicle__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.atm-vehicle__tools button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* The brush's width: a brush, then the slider between the smallest and the largest circle it paints */
+.atm-vehicle__width {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.atm-vehicle__width.is-off {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.atm-vehicle__brush-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.atm-vehicle__dot {
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-muted);
 }

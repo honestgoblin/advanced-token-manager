@@ -1,4 +1,4 @@
-/** The frames ATM brings, in its own `rings` folder. All are greyscale and take a colour. */
+/** The frames ATM brings, in its own `rings` folder. All are grayscale and take a color. */
 module.exports = [
   { id: 'builtin:band', name: 'Band', file: 'band.webp', opening: 0.84 },
   { id: 'builtin:metallic', name: 'Metallic', file: 'metallic.webp', opening: 0.84 },

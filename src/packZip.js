@@ -200,9 +200,10 @@ function fileName(name) {
 /**
  * What a token of a pack becomes where it is added: a recipe without its source picture, in the
  * collection chosen, its frame and backdrop named by the ids `ids` gives their keys (a Map of
- * `frame:key` and `backdrop:key`). The pack's name is a tag, as on its frames and backdrops.
+ * `frame:key` and `backdrop:key`). The pack's name is a tag, as on its frames and backdrops,
+ * and so are the tags `extra` the user adds.
  */
-function tokenFacts(pack, token, collection, ids) {
+function tokenFacts(pack, token, collection, ids, extra) {
   const { look } = token;
   let frame = null;
   if (look.frame) {
@@ -213,7 +214,7 @@ function tokenFacts(pack, token, collection, ids) {
   if (look.backdrop && look.backdrop.color) backdrop = { kind: 'color', color: look.backdrop.color };
   else if (look.backdrop && ids.has(`backdrop:${look.backdrop.key}`)) backdrop = { kind: 'image', id: ids.get(`backdrop:${look.backdrop.key}`) };
   return {
-    name: token.name, tags: atlas.tagsOf([...token.tags, pack.name]), size: token.size, playerCharacter: token.playerCharacter, collection, folder: token.folder,
+    name: token.name, tags: atlas.tagsOf([...token.tags, ...atlas.tagsOf(extra), pack.name]), size: token.size, playerCharacter: token.playerCharacter, collection, folder: token.folder,
     removeBackground: token.removeBackground, art: token.art, cutout: token.cutout, frame, backdrop,
     pack: pack.name, credit: [pack.author, pack.licence].filter((part) => part !== '').join(' · '),
   };

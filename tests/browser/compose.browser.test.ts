@@ -43,7 +43,7 @@ const frame = canvasOf(500, (c) => {
   c.fill();
 });
 
-/** The colour at a place given in discs from the picture's middle. */
+/** The color at a place given in discs from the picture's middle. */
 function at(made: Composed, x: number, y: number): number[] {
   const perDisc = made.canvas.width / made.side;
   const pixel = made.canvas.getContext('2d')!.getImageData(Math.round(made.canvas.width / 2 + x * perDisc), Math.round(made.canvas.height / 2 + y * perDisc), 1, 1).data;
@@ -55,7 +55,7 @@ const frameRadius = recipes.frameWidth(OPENING) / 2;
 const onFrame = (0.5 + frameRadius) / 2;
 
 describe('a studio token drawn into one picture', () => {
-  it('shows the art in the disc, the frame in its colour around it, and nothing outside the frame', () => {
+  it('shows the art in the disc, the frame in its color around it, and nothing outside the frame', () => {
     const made = compose.composeToken({ art, placement, backdrop: null, frame: { picture: frame, opening: OPENING, color: '#ff8000' }, shape: null });
     expect(made.frameShare).toBe(1);
     expect(made.canvas.width).toBe(made.canvas.height);

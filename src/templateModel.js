@@ -1,6 +1,6 @@
 /*
  * Token templates: a look that many tokens share, kept under a name ("Standard Monster",
- * "Moon Tribe"). A template is `{ id, name, frame, backdrop }`: the frame with its colour and the
+ * "Moon Tribe"). A template is `{ id, name, frame, backdrop }`: the frame with its color and the
  * backdrop, as a recipe holds them. It holds nothing of one picture: not the art's place, not its
  * background's removal, not its cutout. No Obsidian and no DOM here.
  */

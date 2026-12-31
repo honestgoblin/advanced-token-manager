@@ -48,6 +48,7 @@ module.exports = (obsidian, parts) => {
       host.createEl('button', { text: 'Make a new token', cls: 'mod-cta atm-panel__new', attr: { type: 'button' } }).addEventListener('click', () => this.plugin.openStudio());
       host.createEl('button', { text: 'Edit existing Atlas Tokens', cls: 'atm-panel__new', attr: { type: 'button', title: 'Add a ring to a token Atlas already has, or replace its art.' } }).addEventListener('click', () => this.plugin.openAtlasTokens());
       host.createEl('button', { text: 'Make bulk tokens…', cls: 'atm-panel__new', attr: { type: 'button', title: 'Point ATM at a folder of character portraits and make a token of each, all with one template.' } }).addEventListener('click', () => this.plugin.makeBulkTokens(host));
+      if (this.plugin.canMakeVehicles()) host.createEl('button', { text: 'Make a vehicle… (experimental)', cls: 'atm-panel__new', attr: { type: 'button', title: 'A ship, a boat or a cart: a token that lies under the others and carries the tokens that stand on it.' } }).addEventListener('click', () => this.plugin.makeVehicle());
       const tabs = host.createDiv({ cls: 'atm-panel__tabs', attr: { role: 'tablist' } });
       for (const [id, label] of TABS) {
         const tab = tabs.createEl('button', { text: label, cls: `atm-chip${id === this.tab ? ' is-on' : ''}`, attr: { type: 'button', role: 'tab', 'aria-selected': String(id === this.tab) } });

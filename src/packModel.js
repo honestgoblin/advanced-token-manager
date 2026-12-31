@@ -108,9 +108,9 @@ function fileName(name) {
   return `${safe || 'pack'}.${EXTENSION}`;
 }
 
-/** What an item of a pack becomes in a library: its facts, the pack's name as a tag and where it came from. */
-function entryFacts(pack, item) {
-  const facts = { name: item.name, tags: tagsOf([...item.tags, pack.name]), pack: pack.name, credit: [pack.author, pack.licence].filter((part) => part !== '').join(' · ') };
+/** What an item of a pack becomes in a library: its facts, the tags `extra` the user adds, the pack's name as a tag and where it came from. */
+function entryFacts(pack, item, extra) {
+  const facts = { name: item.name, tags: tagsOf([...item.tags, ...tagsOf(extra), pack.name]), pack: pack.name, credit: [pack.author, pack.licence].filter((part) => part !== '').join(' · ') };
   if (item.kind === 'frame') Object.assign(facts, { tint: item.tint, opening: item.opening });
   return facts;
 }

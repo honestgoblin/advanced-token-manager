@@ -5,7 +5,7 @@ import frames from '../../src/frameMeasure.js';
 import recipes from '../../src/recipe.js';
 
 // What Advanced Token Manager reads out of pictures: a plain background to take off,
-// and a frame's opening and greyness.
+// and a frame's opening and grayness.
 
 const SIDE = 64;
 
@@ -75,7 +75,7 @@ describe('taking a plain background off a picture', () => {
 });
 
 describe('reading a frame picture', () => {
-  /** A ring between two radii, in a colour, with an ornament that reaches into the opening at the top. */
+  /** A ring between two radii, in a color, with an ornament that reaches into the opening at the top. */
   const ring = (inner: number, color: number[]): Uint8ClampedArray => picture((x, y) => {
     const r = Math.hypot(x + 0.5 - 32, y + 0.5 - 32);
     const ornament = Math.abs(x - 32) < 3 && y < 32 && r > inner - 6;
@@ -92,14 +92,14 @@ describe('reading a frame picture', () => {
     expect(frames.measureOpening(solid, SIDE, SIDE)).toBe(frames.DEFAULT_OPENING);
   });
 
-  it('tells a grey frame, which takes a colour, from one with colours of its own', () => {
+  it('tells a gray frame, which takes a color, from one with colors of its own', () => {
     expect(frames.isGreyscale(ring(24, [140, 140, 140]))).toBe(true);
     expect(frames.isGreyscale(ring(24, [200, 120, 40]))).toBe(false);
   });
 
-  it('lays a colour over a grey frame as a multiplication, and leaves it alone for what is no colour', () => {
-    const grey = new Uint8ClampedArray([200, 200, 200, 255]);
-    expect([...frames.tint(grey, '#ff8000')]).toEqual([200, 100, 0, 255]);
+  it('lays a color over a gray frame as a multiplication, and leaves it alone for what is no color', () => {
+    const gray = new Uint8ClampedArray([200, 200, 200, 255]);
+    expect([...frames.tint(gray, '#ff8000')]).toEqual([200, 100, 0, 255]);
     expect([...frames.tint(new Uint8ClampedArray([200, 200, 200, 255]), 'gold')]).toEqual([200, 200, 200, 255]);
   });
 });
