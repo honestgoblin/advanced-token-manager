@@ -22,8 +22,8 @@ function noteFor(studio) {
   if (studio.whole) return 'No frame and no backdrop: the token is the whole picture.';
   const words = ['Pull the token to move the art, scroll to zoom.'];
   if (studio.facts.moving) words.push('This shows the first frame. The moving token is recorded as a looping video when you create it, which takes as long as the loop runs.');
-  if (studio.frameShare < SMALL_FRAME && studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look (experimental): on the map the frame keeps its full size and the art reaches past the token\'s square.');
-  else if (studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look (experimental): its ring, color, backdrop and art can be changed in Atlas too.');
+  if (studio.frameShare < SMALL_FRAME && studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look: on the map the frame keeps its full size and the art reaches past the token\'s square.');
+  else if (studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look: its ring, color, backdrop and art can be changed in Atlas too.');
   else if (studio.frameShare < SMALL_FRAME) words.push(`The cutout reaches past the frame, so the frame is drawn at ${Math.round(studio.frameShare * 100)}% of the token's square.`);
   if (studio.changedInAtlas && studio.changedInAtlas.length > 0) words.push(`Changed in Atlas since you saved this token here: ${listOf(studio.changedInAtlas)}. Saving here puts ATM's version back; cancel to keep what Atlas has.`);
   return words.join(' ');
@@ -305,7 +305,8 @@ function steps(obsidian, parts, studio) {
 
   function finish(host) {
     heading(host, 'Finish', studio.editing ? 'Saving draws the token again; tokens of it already on maps show the new picture.' : 'The token goes into Atlas\' asset manager, in the collection you choose.');
-    if (studio.adopting && studio.start.token.ring) host.createEl('p', { text: 'Atlas draws its own ring around this token now. Saving switches that ring off, here and on closed maps: the token\'s picture is all that shows from then on.', cls: 'atm-studio__hint' });
+    if (studio.adopting && studio.start.token.ring && studio.drawnByAtlas && studio.drawnByAtlas()) host.createEl('p', { text: 'Atlas draws its own ring around this token now. Saving replaces that ring with what you set here, on every map.', cls: 'atm-studio__hint' });
+    else if (studio.adopting && studio.start.token.ring) host.createEl('p', { text: 'Atlas draws its own ring around this token now. Saving switches that ring off, here and on closed maps: the token\'s picture is all that shows from then on.', cls: 'atm-studio__hint' });
     const { recipe } = studio;
     new Setting(host).setName('Name').addText((text) => text.setValue(recipe.name).onChange((name) => { studio.recipe.name = name; }));
     new Setting(host).setName('Size').addDropdown((dropdown) => {

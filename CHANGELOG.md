@@ -11,6 +11,9 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ### Enhancements
 
+- Atlas 0.25: tokens are saved as Atlas looks. On Atlas 0.25 and later, a still token with a frame or a backdrop is now saved as its parts as well as its picture, whether you make it in the studio, make it in bulk with a template or add it from a pack. The frame becomes one of Atlas' rings, and the ring, its color, the backdrop, the art and the cutout are things Atlas draws itself. A cutout now reaches past the token's square while the frame keeps its full size, as with a cutout made in Atlas; before, the frame was drawn smaller to make room. You can change the ring, its color, the background or the art in Atlas' own token editor, and ATM's frames show in Atlas' ring chooser. Tokens you already have change when you save them again in the studio, and so does a token made in Atlas when you give it a frame with "Add a ring in ATM": its frame replaces Atlas' ring on every map at once, open maps included. On Atlas 0.24 and earlier nothing changes: a token is one picture with everything in it.
+- The studio says when a token's look was changed in Atlas. Open a token whose ring, ring color, backdrop, art or cutout you changed in Atlas since you last saved it in ATM, and the note under the preview names what differs and that saving puts ATM's version back. Cancel to keep what Atlas has.
+- "Forget" on a token you deleted in Atlas also removes the pictures ATM kept for its look.
 - Atlas 0.25: "Add a ring in ATM" and "Edit in ATM" on a token made in Atlas' "Create tokens" open the whole picture you gave Atlas, not the part Atlas cropped for its ring, so nothing is lost at the edges. The Picture step says so.
 - Atlas 0.25: "Edit existing Atlas Tokens" now knows which tokens wear a ring in Atlas when the ring was chosen in Atlas' new ring panel, or when you set Atlas to give new tokens no ring.
 - ATM now spells its words in American English throughout: "Frame color", "Color backdrop", "Favorites", "License", "Center the art again" and so on, in the studio, the side panel, pack windows and the README. Packs keep working as before: a pack made with an earlier version still shows its license.
@@ -25,7 +28,11 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ### Known limits
 
-- On Atlas 0.25, after you add a frame to a token that is on an open map, ATM may still say that the open map shows Atlas' ring and ask you to close it and run "Take Atlas' ring off placed tokens". Atlas 0.25 takes the ring off placed tokens by itself, so you can dismiss the notice. On Atlas 0.24 and earlier it still holds.
+- A token saved as an Atlas look: a change you make to its ring, color, background or art in Atlas' asset manager is replaced the next time you save the token in ATM. The studio warns you before you save. A change made on one token on a map stays on that token.
+- A token saved as an Atlas look shows on Atlas' initiative card as its art alone, without ring and backdrop. That is how Atlas draws its cards.
+- Moving tokens (GIF, WebM, MP4) are still saved as one picture, on every Atlas.
+- A frame that became an Atlas ring stays in Atlas' ring chooser after you remove the frame from ATM. Remove it in Atlas' ring panel.
+- On Atlas 0.25, after you add a frame to a moving token that is on an open map, ATM may still say that the open map shows Atlas' ring and ask you to close it and run "Take Atlas' ring off placed tokens". Atlas 0.25 takes the ring off placed tokens by itself, so you can dismiss the notice. On Atlas 0.24 and earlier it still holds.
 - When ATM frames a token made in Atlas 0.25's "Create tokens", the whole art Atlas kept for it stays in Atlas' assets folder, unused. ATM does not delete Atlas' files.
 
 - A frame or backdrop that a ticked token is made with is imported with that token and cannot be unticked while the token is ticked; its row says "Goes with a token you ticked." Untick the token first to leave its frame or backdrop out.

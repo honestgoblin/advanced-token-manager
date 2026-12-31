@@ -68,7 +68,7 @@ ATM works offline. It makes no network request, has no telemetry and needs no ac
 ## Limits
 
 - Desktop only.
-- A cutout stays inside the token's square, so a token with a cutout has a smaller frame than one without.
+- On Atlas 0.24 and earlier, a cutout stays inside the token's square, so a token with a cutout has a smaller frame than one without. On Atlas 0.25 and later the token is saved as an Atlas look: the frame keeps its full size and the cutout reaches past the square.
 - A token's color is part of its picture. To change it, edit the token in ATM.
 - A still that becomes a token with no frame, backdrop or cutout is stored as WebP where that is smaller. Animated pictures and videos are kept byte for byte.
 - Converting to WebP holds a picture to 1024 pixels and loses a little detail, as any WebP does. It leaves alone animated pictures, pictures outside the `atlas-vtt` folder, and pictures that would not get smaller.

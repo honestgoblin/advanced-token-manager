@@ -66,14 +66,6 @@ module.exports = (obsidian) => {
     display() {
       const host = this.containerEl;
       host.empty();
-      const { store } = this.plugin;
-      if (store) {
-        const can = store.ringsApi() !== null;
-        new Setting(host)
-          .setName('Experimental: tokens saved as Atlas looks')
-          .setDesc(`With this on, a still token with a frame or a backdrop, made in the studio, made in bulk with a template or added from a pack, is saved as an Atlas look: its frame becomes one of Atlas' rings, and ring, color, backdrop and art are parts Atlas draws and can change, also in Atlas Online. A cutout reaches past the token's square while the frame keeps its full size. Off, the token is one picture with everything inside it, as before. Tokens change when you save them again in the studio. Moving tokens stay pictures. Needs Atlas VTT 0.25 or later. ${can ? 'This Atlas can draw them.' : 'This Atlas cannot: nothing changes with it on.'}`)
-          .addToggle((toggle) => toggle.setValue(store.nativeCutouts).onChange((value) => store.setNativeCutouts(value)));
-      }
       new Setting(host)
         .setName('Experimental: XTM features')
         .setDesc('XTM features are experiments that need functions Atlas VTT\'s plugin API does not have in any release yet. Leave this off with Atlas as the community plugins install it: nothing would change. With an Atlas that has the functions, switching it on offers the features listed below. They may change or go away.')

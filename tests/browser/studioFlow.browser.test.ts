@@ -769,6 +769,34 @@ describe('a token Atlas made', () => {
     expect([...picker().querySelectorAll('[data-token="token-1-orc001"] button')].map((button) => button.textContent)).toEqual(['Edit in ATM']);
   });
 
+  it('becomes an Atlas look on an Atlas that takes rings, and the maps are left as they are', async () => {
+    const { plugin, vault, notices } = await setUp();
+    const added: { id: string; source: string }[] = [];
+    (plugin.app as unknown as { plugins: unknown }).plugins = { plugins: { 'atlas-vtt': { api: { rings: {
+      list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
+      add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
+    } } } } };
+    await atlasToken(vault, plugin);
+    const maps = [String(vault.files.get(CLOSED)), String(vault.files.get(OPEN))];
+    await plugin.openAtlasTokens();
+    byText(picker().querySelector<HTMLElement>('[data-token="token-1-orc001"]')!, 'button', 'Add a ring in ATM').click();
+    await vi.waitFor(() => expect(studio().querySelector('.atm-studio__step.is-current')?.textContent).toContain('Frame'));
+    studio().querySelector<HTMLElement>('button[aria-label="Stone"]')!.click();
+    goTo('Finish');
+    expect(studio().textContent).toContain('Saving replaces that ring with what you set here, on every map.');
+    byText(studio(), '.atm-studio__foot button', 'Save token').click();
+    await vi.waitFor(() => expect(notices).toContain('ATM: "Orc" is updated.'));
+    await vi.waitFor(() => expect(document.querySelector('.atm-studio')).toBeNull());
+
+    // The same token, with ATM's frame as its ring and the art ATM drew: Atlas follows a library token's look on every map
+    const record = recordAt(vault, RECORD) as { id: string; statblockPath: string; look: { ring: string; art: { picture: string }; over: unknown } };
+    expect(record).toMatchObject({ id: 'token-1-orc001', statblockPath: 'Monsters/Orc.md', look: { ring: 'ring-1', over: null } });
+    expect(added[0]!.source).toBe('advanced-token-manager:builtin:stone');
+    expect(vault.files.has(record.look.art.picture)).toBe(true);
+    expect([String(vault.files.get(CLOSED)), String(vault.files.get(OPEN))]).toEqual(maps);
+    expect(notices.some((text) => text.includes('Atlas\' ring'))).toBe(false);
+  });
+
   it('takes new art made in the studio in place of its own', async () => {
     const { plugin, vault, notices } = await setUp();
     await atlasToken(vault, plugin);

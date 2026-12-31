@@ -319,7 +319,7 @@ describe('a pack with tokens', () => {
     expect(studio().querySelector('button[aria-label="Brass Cogs"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('arrives as an Atlas look where the experiment is on: drawn again from its source, with its frame as a ring', async () => {
+  it('arrives as an Atlas look on an Atlas that takes rings: drawn again from its source, with its frame as a ring', async () => {
     const one = await maker();
     await goblin(one);
     await new one.parts.PackExport(one.app, one.store).open();
@@ -332,7 +332,6 @@ describe('a pack with tokens', () => {
       list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
       add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
     } } } } };
-    await (other.store as unknown as { setNativeCutouts: (on: boolean) => Promise<void> }).setNativeCutouts(true);
     await other.parts.openPack(other.app, other.store, data);
     byText(dialog(), 'button', 'Add 1 picture and 1 token to my library').click();
     await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame and 1 token from "Workshop".'));
@@ -373,7 +372,6 @@ describe('a pack with tokens', () => {
       list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
       add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
     } } } } };
-    await (other.store as unknown as { setNativeCutouts: (on: boolean) => Promise<void> }).setNativeCutouts(true);
     await other.parts.openPack(other.app, other.store, data);
     byText(dialog(), 'button', 'Add 2 pictures and 1 token to my library').click();
     await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame, 1 backdrop and 1 token from "Workshop".'));

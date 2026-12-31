@@ -122,7 +122,7 @@ describe('making bulk tokens', () => {
     expect(parseRecordFile(String(vault.files.get(recordPath)), recordPath)?.record).toMatchObject({ type: 'token', name: 'Goblin scout', collection: 'Default', size: 1.5, showRing: false, imagePath: goblin!.imagePath });
   });
 
-  it('saves each token as an Atlas look where the experiment is on, with the template\'s frame as one ring for all of them', async () => {
+  it('saves each token as an Atlas look on an Atlas that takes rings, with the template\'s frame as one ring for all of them', async () => {
     const { plugin, vault, notices, template, frame } = await setUp();
     // Atlas' rings as its plugin API offers them, kept in memory
     const added: { id: string; source: string }[] = [];
@@ -130,7 +130,6 @@ describe('making bulk tokens', () => {
       list: () => added.map((one) => ({ ...one, builtIn: false, colouring: 'none' })),
       add: async (one: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: one.source }; added.push(made); return made; },
     } } } } };
-    await (plugin.store as unknown as { setNativeCutouts: (on: boolean) => Promise<void> }).setNativeCutouts(true);
     await chosen(plugin);
     set(control<HTMLSelectElement>(intake(), 'Template', 'select'), template, 'change');
     byText(intake(), 'button', 'Save all and close').click();

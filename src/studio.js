@@ -420,8 +420,8 @@ module.exports = (obsidian, parts) => {
     }
 
     /**
-     * Whether Atlas draws this token from its parts: a still with a frame or a backdrop, where the
-     * setting is on and Atlas can (`store.js` `canSaveLooks`). A token that is its picture alone has no parts.
+     * Whether Atlas draws this token from its parts: a still with a frame or a backdrop, where
+     * Atlas can (`store.js` `canSaveLooks`). A token that is its picture alone has no parts.
      */
     drawnByAtlas() {
       return !this.whole && !this.facts.moving && this.store.canSaveLooks();
@@ -467,7 +467,8 @@ module.exports = (obsidian, parts) => {
         const kept = await this.keep();
         if (find) await this.showTheWay(kept);
         else new Notice(this.editing ? `ATM: "${name}" is updated.` : `ATM: "${name}" is in the collection "${this.recipe.collection}".`);
-        if (this.adopting && this.start.token.ring) await this.ringsOff([before, kept.imagePath]);
+        // A look names the token's ring for every map, and Atlas follows it on placed tokens: only a token that stays a picture needs the switch on each map
+        if (this.adopting && this.start.token.ring && !kept.atlasLook) await this.ringsOff([before, kept.imagePath]);
         this.close();
       } catch (error) {
         console.error('[ATM] Could not make the token', error);

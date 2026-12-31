@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRecordFile } from './atlasRecord';
 import { installElementHelpers, loadAtm, standInObsidian, standInPlugin, Vault } from './standIn';
 
-// The experiment "cutouts drawn by Atlas": with its setting on and an Atlas that takes rings from a
-// plugin, a token with a frame and a cutout is saved as an Atlas look. Atlas is a stand-in here that
+// Tokens saved as Atlas looks: on an Atlas that takes rings from a plugin (0.25 and later), a still
+// token with a frame or a backdrop is saved as an Atlas look beside its picture. Atlas is a stand-in here that
 // keeps the rings it is handed; what ATM wrote is read back the way Atlas reads a record file.
 
 installElementHelpers();
@@ -13,7 +13,7 @@ interface Frame { id: string; name: string; opening: number; tint: boolean }
 interface Recipe { tokenId: string; imagePath: string; name: string }
 interface Look { ring: string | null; colour?: string; art?: { picture: string; scale: number; x: number; y: number }; over?: { mask: string } | null; background?: unknown }
 interface Store {
-  list: (kind: string) => Frame[]; nativeCutouts: boolean; setNativeCutouts: (on: boolean) => Promise<void>; canSaveLooks: () => boolean;
+  list: (kind: string) => Frame[]; canSaveLooks: () => boolean;
   keepSource: (name: string, data: ArrayBuffer, extension: string) => Promise<string>; saveToken: (recipe: object, data: ArrayBuffer, extension: string, look?: object | null) => Promise<Recipe>;
 }
 interface Plugin { store: Store; openStudio: (start?: object) => Promise<void>; app: { plugins?: unknown } }
@@ -134,15 +134,27 @@ describe('the pictures of a look whose cutout Atlas draws', () => {
   });
 });
 
-describe('a cutout token saved with the experiment on', () => {
-  it('is not offered until the setting is on, and not on an Atlas that takes no rings', async () => {
+describe('a token saved as an Atlas look', () => {
+  it('is a look on an Atlas that takes rings from a plugin, and its picture alone on one that does not', async () => {
     const { plugin } = await setUp();
-    expect(plugin.store.canSaveLooks()).toBe(false);
-    await plugin.store.setNativeCutouts(true);
     expect(plugin.store.canSaveLooks()).toBe(true);
+
+    // An Atlas before 0.25: the studio says nothing of looks, and the record states none
     const bare = await setUp(false);
-    await bare.plugin.store.setNativeCutouts(true);
     expect(bare.plugin.store.canSaveLooks()).toBe(false);
+    const frame = bare.plugin.store.list('frame')[0]!;
+    const source = await bare.plugin.store.keepSource('Scout', await bytesOf(blue), 'png');
+    const recipe = { name: 'Scout', tags: [], size: 1, collection: 'QA', folder: '', source, art: { zoom: 1.5, x: 0, y: 0 }, frame: { id: frame.id }, backdrop: null, cutout: SHAPE };
+    const baked = await bare.plugin.store.saveToken(recipe, await bytesOf(blue, 'image/webp'), 'webp');
+    await bare.plugin.openStudio({ recipe: { ...recipe, ...baked } });
+    const studio = document.querySelector<HTMLElement>('.atm-studio')!;
+    await vi.waitFor(() => expect(studio.textContent).toContain('The cutout reaches past the frame, so the frame is drawn at'));
+    expect(studio.textContent).not.toContain('Atlas look');
+    [...studio.querySelectorAll<HTMLElement>('.atm-studio__step')].find((step) => step.textContent!.includes('Finish'))!.click();
+    [...studio.querySelectorAll<HTMLElement>('.atm-studio__foot button')].find((button) => button.textContent!.includes('Save token'))!.click();
+    await vi.waitFor(() => expect(bare.notices).toContain('ATM: "Scout" is updated.'));
+    expect(lookOf(bare.vault, baked)).toBeUndefined();
+    expect(looksOf(bare.vault)).toEqual([]);
   });
 
   it('goes from the studio into the record as a look, with its frame registered as an Atlas ring once', async () => {
@@ -150,16 +162,15 @@ describe('a cutout token saved with the experiment on', () => {
     const frame = plugin.store.list('frame')[0]!;
     const source = await plugin.store.keepSource('Scout', await bytesOf(blue), 'png');
     const recipe = { name: 'Scout', tags: [], size: 1, collection: 'QA', folder: '', source, art: { zoom: 1.5, x: 0, y: 0 }, frame: { id: frame.id, color: '#ff8000' }, backdrop: { kind: 'color', color: '#112233' }, cutout: SHAPE };
-    // Saved first with the experiment off: the picture alone
+    // Saved first as the picture alone, as on an older Atlas
     const baked = await plugin.store.saveToken(recipe, await bytesOf(blue, 'image/webp'), 'webp');
     expect(lookOf(vault, baked)).toBeUndefined();
     expect(rings.added).toHaveLength(0);
 
-    await plugin.store.setNativeCutouts(true);
     await plugin.openStudio({ recipe: { ...recipe, ...baked } });
     const studio = document.querySelector<HTMLElement>('.atm-studio')!;
     await vi.waitFor(() => expect(studio.querySelector('.atm-studio__shown canvas')).not.toBeNull());
-    await vi.waitFor(() => expect(studio.textContent).toContain('Saved as an Atlas look (experimental): on the map the frame keeps its full size'));
+    await vi.waitFor(() => expect(studio.textContent).toContain('Saved as an Atlas look: on the map the frame keeps its full size'));
     [...studio.querySelectorAll<HTMLElement>('.atm-studio__step')].find((step) => step.textContent!.includes('Finish'))!.click();
     [...studio.querySelectorAll<HTMLElement>('.atm-studio__foot button')].find((button) => button.textContent!.includes('Save token'))!.click();
     await vi.waitFor(() => expect(notices).toContain('ATM: "Scout" is updated.'));
@@ -181,7 +192,6 @@ describe('a cutout token saved with the experiment on', () => {
 
   it('goes into the record as a look without a cutout too: a frame alone as a ring with the art inside it, a backdrop alone with no ring', async () => {
     const { plugin, vault, notices, rings } = await setUp();
-    await plugin.store.setNativeCutouts(true);
     const frame = plugin.store.list('frame')[0]!;
     const saved = async (name: string, look: object): Promise<Recipe> => {
       document.body.replaceChildren();
@@ -190,7 +200,7 @@ describe('a cutout token saved with the experiment on', () => {
       const baked = await plugin.store.saveToken(recipe, await bytesOf(blue, 'image/webp'), 'webp');
       await plugin.openStudio({ recipe: { ...recipe, ...baked } });
       const studio = document.querySelector<HTMLElement>('.atm-studio')!;
-      await vi.waitFor(() => expect(studio.textContent).toContain('Saved as an Atlas look (experimental): its ring, color, backdrop and art can be changed in Atlas too.'));
+      await vi.waitFor(() => expect(studio.textContent).toContain('Saved as an Atlas look: its ring, color, backdrop and art can be changed in Atlas too.'));
       [...studio.querySelectorAll<HTMLElement>('.atm-studio__step')].find((step) => step.textContent!.includes('Finish'))!.click();
       [...studio.querySelectorAll<HTMLElement>('.atm-studio__foot button')].find((button) => button.textContent!.includes('Save token'))!.click();
       await vi.waitFor(() => expect(notices).toContain(`ATM: "${name}" is updated.`));
@@ -228,7 +238,6 @@ describe('a cutout token saved with the experiment on', () => {
 
   it('gets new pictures at each save, loses the old ones, and uses the ring it has', async () => {
     const { plugin, vault, rings } = await setUp();
-    await plugin.store.setNativeCutouts(true);
     const frame = plugin.store.list('frame')[0]!;
     const source = await plugin.store.keepSource('Scout', await bytesOf(blue), 'png');
     const recipe = { name: 'Scout', tags: [], size: 1, collection: 'QA', folder: '', source, art: { zoom: 1, x: 0, y: 0 }, frame: { id: frame.id }, backdrop: null, cutout: SHAPE };
@@ -244,7 +253,7 @@ describe('a cutout token saved with the experiment on', () => {
     expect(looksOf(vault)).toEqual([after.art!.picture, after.over!.mask].sort());
     expect(rings.added).toHaveLength(1);
 
-    // Saved without a look again, as with the experiment off: the picture alone, without Atlas' ring
+    // Saved without a look again, as on an older Atlas: the picture alone, without Atlas' ring
     const plain = await plugin.store.saveToken({ ...recipe, ...again }, await bytesOf(blue, 'image/webp'), 'webp');
     expect(lookOf(vault, plain)).toEqual({ ring: null });
     expect(looksOf(vault)).toEqual([]);
@@ -252,7 +261,6 @@ describe('a cutout token saved with the experiment on', () => {
 
   it('says in the studio what was changed in Atlas since, before a save puts ATM\'s look back', async () => {
     const { plugin, vault, notices } = await setUp();
-    await plugin.store.setNativeCutouts(true);
     const frame = plugin.store.list('frame')[0]!;
     const source = await plugin.store.keepSource('Scout', await bytesOf(blue), 'png');
     const recipe = { name: 'Scout', tags: [], size: 1, collection: 'QA', folder: '', source, art: { zoom: 1.5, x: 0, y: 0 }, frame: { id: frame.id }, backdrop: null, cutout: SHAPE };
@@ -286,7 +294,6 @@ describe('a cutout token saved with the experiment on', () => {
 
   it('keeps its pictures when ATM forgets a token Atlas still has, and loses them when Atlas has deleted the token', async () => {
     const { plugin, vault } = await setUp();
-    await plugin.store.setNativeCutouts(true);
     const frame = plugin.store.list('frame')[0]!;
     const store = plugin.store as unknown as { forget(id: string): Promise<void> };
     const made = async (name: string) => {
@@ -313,7 +320,6 @@ describe('a cutout token saved with the experiment on', () => {
 
   it('is saved as its picture alone, and says so, where Atlas refuses the frame', async () => {
     const { plugin, vault, notices, rings } = await setUp();
-    await plugin.store.setNativeCutouts(true);
     rings.api.add = async () => { throw new Error('rings.add: picture has 20000000 bytes, more than 16777216.'); };
     const frame = plugin.store.list('frame')[0]!;
     const source = await plugin.store.keepSource('Scout', await bytesOf(blue), 'png');

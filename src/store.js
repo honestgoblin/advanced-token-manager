@@ -30,8 +30,6 @@ module.exports = (obsidian) => class Store {
     this.templates = [];
     /** The template the token made last used, by its id; '' when it used none. */
     this.lastTemplate = '';
-    /** The setting "Experimental: tokens saved as Atlas looks", off until switched on. */
-    this.nativeCutouts = false;
     this.listeners = new Set();
     this.urls = new Map();
   }
@@ -52,13 +50,6 @@ module.exports = (obsidian) => class Store {
     this.lastCollection = typeof data.lastCollection === 'string' ? data.lastCollection : '';
     this.templates = looks.readTemplates(data.templates);
     this.lastTemplate = typeof data.lastTemplate === 'string' && this.template(data.lastTemplate) ? data.lastTemplate : '';
-    this.nativeCutouts = data.nativeCutouts === true;
-  }
-
-  async setNativeCutouts(value) {
-    this.nativeCutouts = value === true;
-    const data = (await this.plugin.loadData()) || {};
-    await this.plugin.saveData({ ...data, nativeCutouts: this.nativeCutouts });
   }
 
   /** The part of Atlas' plugin API that keeps rings, where this Atlas can take a new one; null where it cannot. */
@@ -68,9 +59,12 @@ module.exports = (obsidian) => class Store {
     return api && typeof api.add === 'function' && typeof api.list === 'function' ? api : null;
   }
 
-  /** Whether a cutout is handed to Atlas to draw: the setting is on and this Atlas keeps rings a plugin can add. */
+  /**
+   * Whether a token is saved as an Atlas look, its parts for Atlas to draw: where this Atlas keeps
+   * rings a plugin can add (0.25 and later, asked by function). Elsewhere a token is its picture alone.
+   */
   canSaveLooks() {
-    return this.nativeCutouts && this.ringsApi() !== null;
+    return this.ringsApi() !== null;
   }
 
   /**
