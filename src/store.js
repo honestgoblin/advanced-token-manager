@@ -491,6 +491,21 @@ module.exports = (obsidian) => class Store {
    * token. The source is kept as for a token made here, so that each can be opened in the studio.
    * `each(done)` is told after every token. Answers the recipes as kept; the plugin's data is written once.
    */
+  /**
+   * The parts of the look of a token that arrives ready-made, drawn again from its source and its
+   * recipe (`lookOf`, which the plugin sets); null where tokens are saved as pictures, for a vehicle,
+   * and where it cannot be drawn: the token is then the finished picture it came with.
+   */
+  async arrivingLook(recipe, source) {
+    if (!this.lookOf || recipe.vehicle || !this.canSaveLooks()) return null;
+    try {
+      return await this.lookOf(recipe, source);
+    } catch (error) {
+      console.error(`[ATM] Could not draw the look of ${recipe.name}, so it is saved as its picture`, error);
+      return null;
+    }
+  }
+
   async importTokens(list, each) {
     const kept = [];
     // What the next token made in the studio starts with is the user's, not the pack's
@@ -500,7 +515,7 @@ module.exports = (obsidian) => class Store {
         for (const { facts, source, finished } of list) {
           const path = await this.keepSource(facts.name || 'token', source.data, source.extension);
           const recipe = readRecipe({ ...facts, source: path });
-          kept.push(await this.saveToken(recipe, finished.data, finished.extension));
+          kept.push(await this.saveToken(recipe, finished.data, finished.extension, await this.arrivingLook(recipe, source)));
           if (each) each(kept.length);
         }
       });

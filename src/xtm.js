@@ -71,7 +71,7 @@ module.exports = (obsidian) => {
         const can = store.ringsApi() !== null;
         new Setting(host)
           .setName('Experimental: tokens saved as Atlas looks')
-          .setDesc(`With this on, a still token with a frame or a backdrop, made in the studio or in bulk with a template, is saved as an Atlas look: its frame becomes one of Atlas' rings, and ring, color, backdrop and art are parts Atlas draws and can change, also in Atlas Online. A cutout reaches past the token's square while the frame keeps its full size. Off, the token is one picture with everything inside it, as before. Tokens change when you save them again in the studio. Moving tokens and tokens that come from a pack stay pictures. Needs Atlas VTT 0.25 or later. ${can ? 'This Atlas can draw them.' : 'This Atlas cannot: nothing changes with it on.'}`)
+          .setDesc(`With this on, a still token with a frame or a backdrop, made in the studio, made in bulk with a template or added from a pack, is saved as an Atlas look: its frame becomes one of Atlas' rings, and ring, color, backdrop and art are parts Atlas draws and can change, also in Atlas Online. A cutout reaches past the token's square while the frame keeps its full size. Off, the token is one picture with everything inside it, as before. Tokens change when you save them again in the studio. Moving tokens stay pictures. Needs Atlas VTT 0.25 or later. ${can ? 'This Atlas can draw them.' : 'This Atlas cannot: nothing changes with it on.'}`)
           .addToggle((toggle) => toggle.setValue(store.nativeCutouts).onChange((value) => store.setNativeCutouts(value)));
       }
       new Setting(host)
