@@ -419,20 +419,23 @@ module.exports = (obsidian, parts) => {
       return { data, extension };
     }
 
-    /** Whether Atlas draws this token's cutout itself: a still with a frame and a cutout, where the setting is on and Atlas can (`store.js` `canSaveLooks`). */
+    /**
+     * Whether Atlas draws this token from its parts: a still with a frame or a backdrop, where the
+     * setting is on and Atlas can (`store.js` `canSaveLooks`). A token that is its picture alone has no parts.
+     */
     drawnByAtlas() {
-      const { recipe } = this;
-      return !this.whole && !this.facts.moving && Boolean(recipe.frame && recipe.cutout) && Boolean(this.store.entry('frame', recipe.frame.id)) && this.store.canSaveLooks();
+      return !this.whole && !this.facts.moving && this.store.canSaveLooks();
     }
 
-    /** The parts of the look Atlas draws the cutout from (`store.js` `writeLook`); null where the token is its picture alone. */
+    /** The parts of the look Atlas draws the token from (`store.js` `writeLook`); null where the token is its picture alone. */
     async look() {
       if (!this.drawnByAtlas()) return null;
       const { recipe } = this;
-      const frame = this.store.entry('frame', recipe.frame.id);
-      const made = compose.composeLook({ art: this.art, placement: recipe.art, shape: recipe.cutout });
+      // A frame that has left the library is not drawn (`compose`), and the token wears no ring
+      const frame = (recipe.frame && this.store.entry('frame', recipe.frame.id)) || null;
+      const made = compose.composeLook({ art: this.art, placement: recipe.art, shape: recipe.cutout, ringed: Boolean(frame) });
       const bytes = async (canvas, type, quality) => (await compose.blobOf(canvas, type, quality)).arrayBuffer();
-      return { frame, color: frame.tint ? recipe.frame.color || null : null, backdrop: recipe.backdrop, box: made.box, art: { data: await bytes(made.art, 'image/webp', 0.92), extension: 'webp' }, mask: { data: await bytes(made.mask, 'image/png'), extension: 'png' } };
+      return { frame, color: frame && frame.tint ? recipe.frame.color || null : null, backdrop: recipe.backdrop, box: made.box, art: { data: await bytes(made.art, 'image/webp', 0.92), extension: 'webp' }, mask: made.mask ? { data: await bytes(made.mask, 'image/png'), extension: 'png' } : null };
     }
 
     /** Writes the token down: a copy of its source for later edits, and the token in Atlas' library. Answers the recipe as kept. */

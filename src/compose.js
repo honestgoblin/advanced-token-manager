@@ -141,19 +141,24 @@ const LOOK_SIDE = 1536;
 const DISC_REACH = 0.53;
 
 /**
- * The two pictures of a look whose cutout Atlas draws (`atlasFiles.js` `cutoutLook`): the art as
- * placed, and the cutout's area, opaque where the art rises over the ring. Both are the same part
+ * The pictures of a look Atlas draws a token from (`atlasFiles.js` `studioLook`): the art as
+ * placed, and for a token with a ring (`ringed`, as unless said otherwise) and a cutout (`shape`)
+ * the cutout's area, opaque where the art rises over the ring; `mask` is null otherwise. A token
+ * without a ring has its art cut here to the disc and what the cutout lets out of it. Both are the same part
  * of the stage: the disc and whatever of the art shows over the frame, and no more, since Atlas'
  * portraits (the initiative card) make room for all of the art's picture, also where it is empty.
  * `box` is that part in discs: its width and height, and its middle from the disc's.
  */
 function composeLook(parts) {
   const { art, placement, shape } = parts;
+  const ringed = parts.ringed !== false;
   const natural = Math.min(art.width, art.height) / placement.zoom;
   const discPx = Math.max(MIN_DISC, Math.min(natural, (parts.maxSide || LOOK_SIDE) / STAGE));
   const stage = stageOf(art, placement, discPx);
   const mask = canvasOf(stage.width, stage.height);
-  if (isBrush(shape)) paintStrokes(mask.context, shape.strokes, stage.width, stage.height);
+  if (!shape) {
+    // No cutout: nothing rises over a ring, and the mask stays empty
+  } else if (isBrush(shape)) paintStrokes(mask.context, shape.strokes, stage.width, stage.height);
   else {
     tracePath(mask.context, shape, 0, 0, stage.width, stage.height);
     mask.context.fillStyle = '#000';
@@ -164,18 +169,32 @@ function composeLook(parts) {
   over.context.globalCompositeOperation = 'source-in';
   over.context.drawImage(stage, 0, 0);
   const shown = visibleBox(over.canvas, discPx) || { left: 0, right: 0, top: 0, bottom: 0 };
+  // Without a ring Atlas cuts the art by nothing, so the picture is cut here: the disc, and what the cutout lets out of it
+  let whole = stage;
+  if (!ringed) {
+    const cut = canvasOf(stage.width, stage.height);
+    cut.context.beginPath();
+    cut.context.arc(stage.width / 2, stage.height / 2, discPx / 2, 0, Math.PI * 2);
+    cut.context.fill();
+    cut.context.globalCompositeOperation = 'source-in';
+    cut.context.drawImage(stage, 0, 0);
+    cut.context.globalCompositeOperation = 'source-over';
+    cut.context.drawImage(over.canvas, 0, 0);
+    whole = cut.canvas;
+  }
+  const reach = ringed ? DISC_REACH : 0.5;
   const px = (discs) => Math.round((discs + STAGE / 2) * discPx);
-  const left = px(Math.max(-STAGE / 2, Math.min(-DISC_REACH, shown.left)));
-  const top = px(Math.max(-STAGE / 2, Math.min(-DISC_REACH, shown.top)));
-  const width = px(Math.min(STAGE / 2, Math.max(DISC_REACH, shown.right))) - left;
-  const height = px(Math.min(STAGE / 2, Math.max(DISC_REACH, shown.bottom))) - top;
+  const left = px(Math.max(-STAGE / 2, Math.min(-reach, shown.left)));
+  const top = px(Math.max(-STAGE / 2, Math.min(-reach, shown.top)));
+  const width = px(Math.min(STAGE / 2, Math.max(reach, shown.right))) - left;
+  const height = px(Math.min(STAGE / 2, Math.max(reach, shown.bottom))) - top;
   const part = (picture) => {
     const cut = canvasOf(width, height);
     cut.context.drawImage(picture, -left, -top);
     return cut.canvas;
   };
   const box = { width: width / discPx, height: height / discPx, x: (left + width / 2) / discPx - STAGE / 2, y: (top + height / 2) / discPx - STAGE / 2 };
-  return { art: part(stage), mask: part(mask.canvas), box };
+  return { art: part(whole), mask: ringed && shape ? part(mask.canvas) : null, box };
 }
 
 /** The art alone on its stage, as a picture the cutout editor draws on. */

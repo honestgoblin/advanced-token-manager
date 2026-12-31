@@ -30,7 +30,7 @@ module.exports = (obsidian) => class Store {
     this.templates = [];
     /** The template the token made last used, by its id; '' when it used none. */
     this.lastTemplate = '';
-    /** The setting "Experimental: cutouts drawn by Atlas", off until switched on. */
+    /** The setting "Experimental: tokens saved as Atlas looks", off until switched on. */
     this.nativeCutouts = false;
     this.listeners = new Set();
     this.urls = new Map();
@@ -91,23 +91,24 @@ module.exports = (obsidian) => class Store {
 
   /**
    * Writes the pictures of a look whose cutout Atlas draws, and answers the look (`atlasFiles.js`
-   * `cutoutLook`). `parts` are the token's frame, the frame's color, its backdrop as the recipe
+   * `studioLook`). `parts` are the token's frame, the frame's color, its backdrop as the recipe
    * names it, the bytes of the art and the mask, and the `box` of the token they show (`compose.js` `composeLook`). The pictures lie in ATM's folder under new
    * names each time, so that Atlas never shows an older picture it still holds for the same file.
    */
   async writeLook(id, parts, now) {
-    const ring = await this.ringFor(parts.frame);
+    // A token without a frame wears no ring; one without a cutout has no mask
+    const ring = parts.frame ? await this.ringFor(parts.frame) : null;
     const folder = `${FOLDERS.look}/${id}`;
     const art = `${folder}/art_${now}.${parts.art.extension}`;
-    const mask = `${folder}/mask_${now}.${parts.mask.extension}`;
+    const mask = parts.mask ? `${folder}/mask_${now}.${parts.mask.extension}` : null;
     await this.write(art, parts.art.data);
-    await this.write(mask, parts.mask.data);
+    if (mask) await this.write(mask, parts.mask.data);
     const behind = parts.backdrop && parts.backdrop.kind === 'image' ? this.entry('backdrop', parts.backdrop.id) : null;
     const backdrop = parts.backdrop && parts.backdrop.kind === 'color' ? { color: parts.backdrop.color } : behind ? { picture: this.pathOf('backdrop', behind) } : null;
     // The pictures' part of the token, measured in discs by the studio, in frame widths as Atlas measures
-    const frame = frameWidth(parts.frame.opening);
+    const frame = parts.frame ? frameWidth(parts.frame.opening) : 1;
     const box = { width: parts.box.width / frame, height: parts.box.height / frame, x: parts.box.x / frame, y: parts.box.y / frame };
-    return atlas.cutoutLook({ ring, color: parts.color, box, art, mask, backdrop });
+    return atlas.studioLook({ ring, color: parts.color, box, art, mask, backdrop });
   }
 
   /** Puts the pictures ATM wrote for a token's look in the trash, all but those of `keep`. */
@@ -467,7 +468,7 @@ module.exports = (obsidian) => class Store {
     if (found) await this.moveFile(found.path, path);
     await this.write(path, atlas.serialize(record));
     // Pictures of an earlier look go once the record names them no longer
-    await this.clearLook(id, token.look ? [token.look.art.picture, token.look.over.mask] : []);
+    await this.clearLook(id, token.look ? [token.look.art.picture, token.look.over ? token.look.over.mask : null] : []);
     const kept = { ...recipe, tags, folder, tokenId: id, imagePath, collection: record.collection, createdAt: record.createdAt, usedAt: now };
     // The recipe names the link the record carries now, stated here or kept from Atlas
     if (statblocks.linkOf(record.statblockPath) !== '') kept.statblock = record.statblockPath;
@@ -674,8 +675,14 @@ module.exports = (obsidian) => class Store {
     return { path, fresh: true };
   }
 
-  /** Forgets a token's recipe. The token stays in Atlas; it can no longer be edited here. */
+  /**
+   * Forgets a token's recipe. The token stays in Atlas; it can no longer be edited here. The pictures
+   * of its look stay with it, since Atlas draws the token from them; where Atlas has the token no
+   * longer (deleted there), nothing names them and they go to the trash.
+   */
   async forget(id) {
+    const recipe = this.recipes[id];
+    if (recipe && recipe.atlasLook && !(await this.recordOf(id, recipe.collection))) await this.clearLook(id, []);
     const { [id]: _gone, ...rest } = this.recipes;
     this.recipes = rest;
     await this.save();

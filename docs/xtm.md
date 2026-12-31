@@ -39,6 +39,7 @@ No single branch of the fork holds every function yet, so an XTM feature shows o
 
 So since 2026-12-29 no sandbox runs status rings; vehicles run in the QA Sandbox.
 
+- **2026-12-30, later:** that setting is now "Experimental: tokens saved as Atlas looks" and covers every still studio token with a frame or a backdrop. Still not XTM.
 - **2026-12-30:** the Dev Sandbox runs a build of `exp/native-cutouts` on the same stock Atlas 0.25.0, with "Experimental: cutouts drawn by Atlas" switched on. That experiment needs nothing from the fork, so it is not XTM and has no row here.
 - **2026-12-29:** the Dev Sandbox got stock Atlas 0.25.0, to try ATM against unmodified Atlas, and a build of `claude/atm-atlas-0-25-compat`. Until then it ran 0.23.1-beta.0 with the look, portraits and menu branches (`check/all-three`: `addLook`, `addMenuItem`, no `setFloor`), where status rings ran. The whole vault as it was is in `~/Atlas Dev Sandbox backups/2026-12-29-before-atlas-0.25.0/`.
 - **2026-12-22:** status rings ran in the Dev Sandbox and vehicles in the QA Sandbox, and no vault ran both.

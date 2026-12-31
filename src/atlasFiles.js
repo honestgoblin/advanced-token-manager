@@ -244,8 +244,12 @@ function editedRecord(existing, token, now) {
   const kept = { ...existing };
   for (const field of [...OWN_FIELDS, 'thumbnailPath']) delete kept[field];
   if (linkStated(token)) delete kept[LINK_FIELD];
-  // A token that states a look (`cutoutLook`) keeps what else Atlas wrote into the old one, such as effects
-  if (isLook(token.look)) fresh.look = { ...(isLook(kept.look) ? kept.look : {}), ...token.look };
+  // A token that states a look (`studioLook`) keeps what else Atlas wrote into the old one, such as effects
+  if (isLook(token.look)) {
+    fresh.look = { ...(isLook(kept.look) ? kept.look : {}), ...token.look };
+    // A ring color the new look does not state is none: an older one does not stay
+    if (!('colour' in token.look)) delete fresh.look.colour;
+  }
   else if (isLook(kept.look)) kept.look = bakedLook(kept.look);
   return { ...kept, ...fresh };
 }
@@ -275,25 +279,28 @@ function bakedLook(look) {
 }
 
 /**
- * The look of a token whose cutout Atlas draws itself (0.25 and later): the frame as one of Atlas'
- * rings, the art as a whole picture, and a mask that says what of the art rises over the ring. Atlas
- * then keeps the ring at its full size and lets the art reach past the token's square, where a
- * baked picture has to hold everything inside the square.
- *   ring       the id of the Atlas ring the frame was registered as
+ * The look of a still token Atlas draws from its parts (0.25 and later): the frame as one of Atlas'
+ * rings, the art as a whole picture, the backdrop as a background, and for a cutout a mask that
+ * says what of the art rises over the ring. Atlas then keeps the ring at its full size and lets the
+ * art reach past the token's square, where a baked picture has to hold everything inside the square.
+ *   ring       the id of the Atlas ring the frame was registered as; null for a token without a frame
  *   color      the ring's color, or none
- *   box        the part of the token the two pictures show, in frame widths: `width` and `height`, and
- *              its middle `x`, `y` from the token's
- *   art, mask  vault paths of the two pictures: the art as placed, and the cutout's area
+ *   box        the part of the token the pictures show, in frame widths (token widths without a
+ *              frame): `width` and `height`, and its middle `x`, `y` from the token's
+ *   art        vault path of the art as placed
+ *   mask       vault path of the cutout's area; null without a cutout, and without a ring, where
+ *              the art's picture is cut already and nothing rises over anything
  *   backdrop   null, `{ color }` or `{ picture }`, a vault path
  * Atlas measures the art by its longer side in token diameters, and a ring of span 1 is one token
  * diameter wide: the frame's width.
  */
-function cutoutLook(parts) {
-  const places = (value) => Math.round(value * 10000) / 10000;
+function studioLook(parts) {
+  // Four places, and a plain 0 where rounding leaves -0
+  const places = (value) => Math.round(value * 10000) / 10000 + 0;
   const look = {
     ring: parts.ring,
     art: { picture: parts.art, scale: places(Math.max(parts.box.width, parts.box.height)), x: places(parts.box.x), y: places(parts.box.y) },
-    over: { mask: parts.mask },
+    over: parts.ring && parts.mask ? { mask: parts.mask } : null,
     // Stated, so that a background the ring brings does not show behind art that had none
     background: parts.backdrop && parts.backdrop.color ? { colour: parts.backdrop.color } : parts.backdrop && parts.backdrop.picture ? { picture: parts.backdrop.picture } : null,
   };
@@ -376,4 +383,4 @@ function isTokenRecord(record) {
     && typeof record.imagePath === 'string';
 }
 
-module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord, bakedLook, cutoutLook, lookChanges, ringOpening, ringSource, wholeArtOf, wearsRing, isAtlasLookPicture };
+module.exports = { ASSETS_FOLDER, COLLECTIONS_FOLDER, RECORD_KEY, newTokenId, artName, artPath, artIn, folderOfArt, collectionOfPath, fileNameOf, withExtension, isTokenRecordPath, collectionFolder, recordPath, collectionName, collectionFile, tagsOf, tokenTags, isTag, matchTags, toggleTag, tokenRecord, placePath, placeEncounter, placesToken, serialize, parse, editedRecord, isTokenRecord, bakedLook, studioLook, lookChanges, ringOpening, ringSource, wholeArtOf, wearsRing, isAtlasLookPicture };
