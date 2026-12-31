@@ -122,6 +122,32 @@ describe('making bulk tokens', () => {
     expect(parseRecordFile(String(vault.files.get(recordPath)), recordPath)?.record).toMatchObject({ type: 'token', name: 'Goblin scout', collection: 'Default', size: 1.5, showRing: false, imagePath: goblin!.imagePath });
   });
 
+  it('saves each token as an Atlas look where the experiment is on, with the template\'s frame as one ring for all of them', async () => {
+    const { plugin, vault, notices, template, frame } = await setUp();
+    // Atlas' rings as its plugin API offers them, kept in memory
+    const added: { id: string; source: string }[] = [];
+    (plugin.app as { plugins?: unknown }).plugins = { plugins: { 'atlas-vtt': { api: { rings: {
+      list: () => added.map((one) => ({ ...one, builtIn: false, colouring: 'none' })),
+      add: async (one: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: one.source }; added.push(made); return made; },
+    } } } } };
+    await (plugin.store as unknown as { setNativeCutouts: (on: boolean) => Promise<void> }).setNativeCutouts(true);
+    await chosen(plugin);
+    set(control<HTMLSelectElement>(intake(), 'Template', 'select'), template, 'change');
+    byText(intake(), 'button', 'Save all and close').click();
+    await vi.waitFor(() => expect(notices.at(-1)).toContain('ATM: added 2 tokens'));
+
+    expect(added).toEqual([{ id: 'ring-1', source: `advanced-token-manager:${frame}` }]);
+    for (const recipe of Object.values(plugin.store.recipes)) {
+      const recordPath = `atlas-vtt/collections/Default/tokens/${recipe.tokenId}.json`;
+      const look = parseRecordFile(String(vault.files.get(recordPath)), recordPath)!.record!.look as { ring: string; over: null; background: unknown; art: { picture: string } };
+      expect(look).toMatchObject({ ring: 'ring-1', over: null, background: { colour: '#102030' } });
+      expect(look.art.picture).toMatch(new RegExp(`^ATM/looks/${recipe.tokenId}/art_\\d+\\.webp$`));
+      expect(vault.files.has(look.art.picture)).toBe(true);
+      // The picture with everything in it stays, for every reader without looks
+      expect(vault.files.has(recipe.imagePath)).toBe(true);
+    }
+  });
+
   it('saves one row alone, and then opens that token in the studio as any token', async () => {
     const { plugin } = await setUp();
     await chosen(plugin);
