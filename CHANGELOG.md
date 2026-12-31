@@ -4,6 +4,8 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-31
+
 ### New features
 
 - XTM: Status rings, an experimental feature that waits for Atlas. With "Experimental: XTM features" switched on in ATM's settings, right-click a token on Atlas' map and choose "Status ring… (experimental)": a small window offers ten colors, any other color from a color field, and "No ring". A click draws a colored ring several pixels wide around the token, outside its own ring, with a thin dark line on both sides so that it shows on any map: red for the one that is poisoned, blue for the one that is blessed, whatever your table agrees on. With several tokens selected, the row rings them all at once. The ring is drawn on your map and in the player window, moves and grows with the token, and is still there after Obsidian restarts. **Take the status ring off every token (experimental)** in the command palette clears them all.
