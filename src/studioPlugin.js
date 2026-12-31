@@ -33,6 +33,16 @@ module.exports = async function install(plugin, obsidian, CutoutEditor) {
   const tokenIntake = makeTokenIntake(obsidian, Studio);
 
   plugin.store = new Store(plugin);
+  // A token that arrives ready-made (a pack's) is drawn again from its source by a studio that never opens, for the parts of its look
+  plugin.store.lookOf = async (recipe, source) => {
+    const maker = new Studio(plugin.app, plugin.store, {});
+    try {
+      await maker.load(source.data, `source.${source.extension}`, recipe);
+      return await maker.look();
+    } finally {
+      maker.release();
+    }
+  };
   // A vehicle is no round token: the studio would lay it out as one, so it opens in its own window (`vehicles.js`)
   plugin.openStudio = (start) => (start && start.recipe && start.recipe.vehicle ? new parts.MakeVehicle(plugin.app, plugin.store, { recipe: start.recipe }) : new Studio(plugin.app, plugin.store, start)).open();
   plugin.openPanel = async () => {

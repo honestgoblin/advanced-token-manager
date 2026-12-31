@@ -53,6 +53,8 @@ module.exports = (obsidian, parts) => {
       // carried when the studio opened; only a link the user changed here is written on a save.
       this.recipe.statblock = linkOf(this.recipe.statblock);
       this.linked = '';
+      /** What of the token's look was changed in Atlas since ATM saved it; a save here puts ATM's back. */
+      this.changedInAtlas = [];
       // A new token starts with the template the last one used
       if (!this.editing && !this.start.recipe) this.recipe = { ...this.recipe, ...this.templateLook(store.lastTemplate) };
       /** The source picture as chosen: its bytes and kind, and whether it still has to be copied into the vault. */
@@ -121,6 +123,7 @@ module.exports = (obsidian, parts) => {
           Object.assign(this.recipe, place);
           // So may its statblock have been linked or unlinked there: Atlas' record says which it has now
           if (typeof place.statblock === 'string') this.linked = place.statblock;
+          this.changedInAtlas = await this.store.changedInAtlas(this.recipe);
         }
         if (this.adopting === 'keep') {
           // Atlas 0.25 and later keep the whole art beside the cropped picture: the studio starts from the whole
@@ -416,6 +419,25 @@ module.exports = (obsidian, parts) => {
       return { data, extension };
     }
 
+    /**
+     * Whether Atlas draws this token from its parts: a still with a frame or a backdrop, where
+     * Atlas can (`store.js` `canSaveLooks`). A token that is its picture alone has no parts.
+     */
+    drawnByAtlas() {
+      return !this.whole && !this.facts.moving && this.store.canSaveLooks();
+    }
+
+    /** The parts of the look Atlas draws the token from (`store.js` `writeLook`); null where the token is its picture alone. */
+    async look() {
+      if (!this.drawnByAtlas()) return null;
+      const { recipe } = this;
+      // A frame that has left the library is not drawn (`compose`), and the token wears no ring
+      const frame = (recipe.frame && this.store.entry('frame', recipe.frame.id)) || null;
+      const made = compose.composeLook({ art: this.art, placement: recipe.art, shape: recipe.cutout, ringed: Boolean(frame) });
+      const bytes = async (canvas, type, quality) => (await compose.blobOf(canvas, type, quality)).arrayBuffer();
+      return { frame, color: frame && frame.tint ? recipe.frame.color || null : null, backdrop: recipe.backdrop, box: made.box, art: { data: await bytes(made.art, 'image/webp', 0.92), extension: 'webp' }, mask: made.mask ? { data: await bytes(made.mask, 'image/png'), extension: 'png' } : null };
+    }
+
     /** Writes the token down: a copy of its source for later edits, and the token in Atlas' library. Answers the recipe as kept. */
     async keep() {
       const name = this.recipe.name.trim();
@@ -424,7 +446,7 @@ module.exports = (obsidian, parts) => {
       const recipe = { ...this.recipe, name, source };
       // A link left as it was is not stated: Atlas may have changed it while the studio was open, and that holds
       if (linkOf(recipe.statblock) === this.linked) delete recipe.statblock;
-      return this.store.saveToken(recipe, data, extension);
+      return this.store.saveToken(recipe, data, extension, await this.look());
     }
 
     /**
@@ -445,7 +467,8 @@ module.exports = (obsidian, parts) => {
         const kept = await this.keep();
         if (find) await this.showTheWay(kept);
         else new Notice(this.editing ? `ATM: "${name}" is updated.` : `ATM: "${name}" is in the collection "${this.recipe.collection}".`);
-        if (this.adopting && this.start.token.ring) await this.ringsOff([before, kept.imagePath]);
+        // A look names the token's ring for every map, and Atlas follows it on placed tokens: only a token that stays a picture needs the switch on each map
+        if (this.adopting && this.start.token.ring && !kept.atlasLook) await this.ringsOff([before, kept.imagePath]);
         this.close();
       } catch (error) {
         console.error('[ATM] Could not make the token', error);

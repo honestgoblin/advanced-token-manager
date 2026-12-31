@@ -129,7 +129,8 @@ export class Vault {
       for (const other of [...this.files.keys(), ...this.folders]) {
         if (other.startsWith(`${path}/`)) folders.add(`${path}/${other.slice(path.length + 1).split('/')[0]}`);
       }
-      return { files: [], folders: [...folders].filter((folder) => !this.files.has(folder)) };
+      const files = [...this.files.keys()].filter((other) => other.startsWith(`${path}/`) && !other.slice(path.length + 1).includes('/'));
+      return { files, folders: [...folders].filter((folder) => !this.files.has(folder)) };
     },
     getResourcePath: (path: string): string => {
       const data = this.files.get(path);

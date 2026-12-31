@@ -319,6 +319,72 @@ describe('a pack with tokens', () => {
     expect(studio().querySelector('button[aria-label="Brass Cogs"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('arrives as an Atlas look on an Atlas that takes rings: drawn again from its source, with its frame as a ring', async () => {
+    const one = await maker();
+    await goblin(one);
+    await new one.parts.PackExport(one.app, one.store).open();
+    choose('Goblin Scout');
+    const data = await written(one);
+
+    const other = await user('Home');
+    const added: { id: string; source: string }[] = [];
+    (other.app as { plugins?: unknown }).plugins = { plugins: { 'atlas-vtt': { api: { rings: {
+      list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
+      add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
+    } } } } };
+    await other.parts.openPack(other.app, other.store, data);
+    byText(dialog(), 'button', 'Add 1 picture and 1 token to my library').click();
+    await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame and 1 token from "Workshop".'));
+
+    const [recipe] = Object.values(other.store.recipes);
+    const frame = other.store.list('frame').find((entry) => entry.name === 'Brass Cogs')!;
+    expect(added).toEqual([{ id: 'ring-1', source: `advanced-token-manager:${frame.id}` }]);
+    const recordPath = `atlas-vtt/collections/Home/tokens/${recipe!.tokenId}.json`;
+    const look = parseRecordFile(String(other.vault.files.get(recordPath)), recordPath)!.record!.look as { ring: string; over: null; art: { picture: string } };
+    expect(look).toMatchObject({ ring: 'ring-1', over: null, background: null });
+    expect(look.art.picture).toMatch(new RegExp(`^ATM/looks/${recipe!.tokenId}/art_\\d+\\.webp$`));
+    expect(other.vault.files.has(look.art.picture)).toBe(true);
+    // The finished picture the pack brought stays the token's picture
+    expect(other.vault.files.has(recipe!.imagePath)).toBe(true);
+  });
+
+  it('arrives with its backdrop picture as the look\'s background, named where that picture lies in this library', async () => {
+    const one = await maker();
+    const file = new File([await png('#b01e1e', false)], 'cave_troll.png', { type: 'image/png' });
+    await one.plugin.openStudio({ file });
+    byText(studio(), '.atm-studio__step', 'Background').click();
+    studio().querySelector<HTMLElement>('button[aria-label="Cave"]')!.click();
+    byText(studio(), '.atm-studio__step', 'Frame').click();
+    studio().querySelector<HTMLElement>('button[aria-label="Brass Cogs"]')!.click();
+    byText(studio(), '.atm-studio__step', 'Finish').click();
+    type('Name', 'Cave Troll', studio);
+    byText(studio(), '.atm-studio__foot button', 'Create token').click();
+    await vi.waitFor(() => expect(Object.values(one.store.recipes)).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelector('.atm-studio')).toBeNull());
+    await new one.parts.PackExport(one.app, one.store).open();
+    choose('Cave Troll');
+    expect(count()).toBe('2 pictures and 1 token chosen.');
+    const data = await written(one);
+
+    const other = await user('Home');
+    const added: { id: string; source: string }[] = [];
+    (other.app as { plugins?: unknown }).plugins = { plugins: { 'atlas-vtt': { api: { rings: {
+      list: () => added.map((ring) => ({ ...ring, builtIn: false, colouring: 'none' })),
+      add: async (ring: { source: string }) => { const made = { id: `ring-${added.length + 1}`, source: ring.source }; added.push(made); return made; },
+    } } } } };
+    await other.parts.openPack(other.app, other.store, data);
+    byText(dialog(), 'button', 'Add 2 pictures and 1 token to my library').click();
+    await vi.waitFor(() => expect(other.notices.at(-1)).toBe('ATM: added 1 frame, 1 backdrop and 1 token from "Workshop".'));
+
+    const [recipe] = Object.values(other.store.recipes);
+    const recordPath = `atlas-vtt/collections/Home/tokens/${recipe!.tokenId}.json`;
+    const look = parseRecordFile(String(other.vault.files.get(recordPath)), recordPath)!.record!.look as { ring: string; background: { picture: string } };
+    expect(look.ring).toBe('ring-1');
+    // The backdrop the pack brought, as a file of this vault
+    expect(look.background.picture).toMatch(/^ATM\/backdrops\/Cave_.*\.png$/);
+    expect(new Uint8Array(other.vault.files.get(look.background.picture) as ArrayBuffer)).toEqual(new Uint8Array(await png('#221a14', false)));
+  });
+
   it('holds a ticked token\'s frame ticked, lets both go together, and tags the token as typed', async () => {
     const one = await maker();
     const made = await goblin(one);
