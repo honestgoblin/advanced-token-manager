@@ -23,7 +23,7 @@ function noteFor(studio) {
   const words = ['Pull the token to move the art, scroll to zoom.'];
   if (studio.facts.moving) words.push('This shows the first frame. The moving token is recorded as a looping video when you create it, which takes as long as the loop runs.');
   if (studio.frameShare < SMALL_FRAME && studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look: on the map the frame keeps its full size and the art reaches past the token\'s square.');
-  else if (studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look: its ring, color, backdrop and art can be changed in Atlas too.');
+  else if (studio.drawnByAtlas && studio.drawnByAtlas()) words.push('Saved as an Atlas look: its ring, color, backdrop and art, and from Atlas 0.26 whether it is drawn in 3D, can be changed in Atlas too.');
   else if (studio.frameShare < SMALL_FRAME) words.push(`The cutout reaches past the frame, so the frame is drawn at ${Math.round(studio.frameShare * 100)}% of the token's square.`);
   if (studio.changedInAtlas && studio.changedInAtlas.length > 0) words.push(`Changed in Atlas since you saved this token here: ${listOf(studio.changedInAtlas)}. Saving here puts ATM's version back; cancel to keep what Atlas has.`);
   return words.join(' ');

@@ -221,7 +221,8 @@ describe('a token whose cutout Atlas draws (experimental, Atlas 0.25 and later)'
   it('is written into a new token\'s record beside the picture, which older readers still show', () => {
     const look = atlas.studioLook(parts);
     const record = atlas.tokenRecord({ ...token, look }, 1000);
-    expect(record.look).toEqual(look);
+    // With the 3D that Atlas 0.26 gives a token it makes; an older Atlas keeps the field and draws flat
+    expect(record.look).toEqual({ ...look, depth: true });
     expect(record.imagePath).toBe(token.imagePath);
     expect(record.showRing).toBe(false);
     expect(atlas.wearsRing(record, null)).toBe(true);
@@ -234,10 +235,25 @@ describe('a token whose cutout Atlas draws (experimental, Atlas 0.25 and later)'
     expect(record.look).toEqual({ ...atlas.studioLook(parts), effects: existing.look.effects });
   });
 
+  it('starts a new token in 3D, as Atlas 0.26 starts its own, and leaves a token made before as it is', () => {
+    const look = atlas.studioLook(parts);
+    expect(atlas.tokenRecord({ ...token, look }, 1000).look.depth).toBe(true);
+    // A token without a look gets none for the sake of 3D
+    expect(atlas.tokenRecord(token, 1000)).not.toHaveProperty('look');
+    // Made flat before, by ATM or by Atlas: saving it again does not switch it
+    const flat = { ...atlas.tokenRecord(token, 1000), look };
+    expect(atlas.editedRecord(flat, { ...token, look }, 2000).look).not.toHaveProperty('depth');
+    const bare = atlas.tokenRecord(token, 1000);
+    expect(atlas.editedRecord(bare, { ...token, look }, 2000).look).not.toHaveProperty('depth');
+    // Switched in Atlas' token editor, either way: the switch holds through a save here
+    expect(atlas.editedRecord({ ...flat, look: { ...look, depth: true } }, { ...token, look }, 2000).look.depth).toBe(true);
+    expect(atlas.editedRecord({ ...flat, look: { ...look, depth: false } }, { ...token, look }, 2000).look.depth).toBe(false);
+  });
+
   it('gives way to the picture alone when the token is saved without a look again', () => {
     const existing = atlas.tokenRecord({ ...token, look: atlas.studioLook(parts) }, 1000);
     const record = atlas.editedRecord(existing, token, 2000);
-    expect(record.look).toEqual({ ring: null, colour: '#ff8000' });
+    expect(record.look).toEqual({ ring: null, colour: '#ff8000', depth: true });
     expect(atlas.wearsRing(record, 'atlas:iron')).toBe(false);
   });
 });
@@ -254,6 +270,12 @@ describe('a look changed in Atlas after ATM wrote it', () => {
   it('is none where Atlas only wrote the same look down in another order, or added what ATM does not state', () => {
     const again = { effects: [{ picture: 'fx.webp', span: 1.2, at: 'front' }], background: null, over: { mask: written.over.mask }, art: { y: -0.1, x: 0, scale: 1.2, picture: written.art.picture }, colour: '#ff8000', ring: 'ring-9' };
     expect(atlas.lookChanges(written, { look: again })).toEqual([]);
+  });
+
+  it('is none where the token was only switched between flat and 3D in Atlas: a save here keeps that', () => {
+    expect(atlas.lookChanges(written, { look: { ...written, depth: true } })).toEqual([]);
+    expect(atlas.lookChanges({ ...written, depth: true }, { look: { ...written, depth: false } })).toEqual([]);
+    expect(atlas.lookChanges({ ...written, depth: true }, { look: written })).toEqual([]);
   });
 
   it('is none for a token ATM wrote no look for, and all of it where the record has lost its look', () => {
