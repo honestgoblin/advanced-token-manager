@@ -158,6 +158,14 @@ function linkStated(token) {
 }
 
 /**
+ * What Atlas 0.26 and later give the look of a token they make: drawn in 3D, the art standing out of
+ * its ring. ATM states the same for a token it makes new, so that it starts as Atlas' own do. A
+ * token made before says nothing of it and stays flat, as in Atlas, until it is switched in Atlas'
+ * token editor; an older Atlas does not know the field and keeps it as it is.
+ */
+const NEW_TOKEN_LOOK = Object.freeze({ depth: true });
+
+/**
  * The record of a token the studio made: a whole picture without Atlas' ring. `size` is Atlas' size
  * multiplier and is left out at 1, its default; `playerCharacter` is only ever stored as true, and
  * `statblockPath` only where the token links a statblock.
@@ -178,7 +186,8 @@ function tokenRecord(token, now) {
   if (typeof token.size === 'number' && Number.isFinite(token.size) && token.size > 0 && token.size !== 1) record.size = token.size;
   if (token.playerCharacter === true) record.playerCharacter = true;
   if (linkStated(token) && token.statblockPath !== '') record[LINK_FIELD] = token.statblockPath;
-  if (isLook(token.look)) record.look = token.look;
+  // A new token starts as Atlas starts its own; a token made before keeps what it has (`editedRecord`)
+  if (isLook(token.look)) record.look = { ...NEW_TOKEN_LOOK, ...token.look };
   return record;
 }
 
@@ -246,6 +255,7 @@ function editedRecord(existing, token, now) {
   if (linkStated(token)) delete kept[LINK_FIELD];
   // A token that states a look (`studioLook`) keeps what else Atlas wrote into the old one, such as effects
   if (isLook(token.look)) {
+    // So does 3D: what the token had stays, and one that said nothing of it stays flat
     fresh.look = { ...(isLook(kept.look) ? kept.look : {}), ...token.look };
     // A ring color the new look does not state is none: an older one does not stay
     if (!('colour' in token.look)) delete fresh.look.colour;

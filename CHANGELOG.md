@@ -4,6 +4,15 @@ What changed in Advanced Token Manager, newest first. Each version is a release 
 
 ## Unreleased
 
+### Enhancements
+
+- Atlas 0.26: a token you make in ATM starts in 3D, like a token made in Atlas. Atlas 0.26 draws a token's art standing out of its ring and gives that to every token it makes new; tokens made in ATM came out flat beside them. Now a still token with a frame or a backdrop that you make in the studio, make in bulk or add from a pack starts in 3D too. Tokens you already have stay as they are, as in Atlas. To switch a token between flat and 3D, use "Depth" in Atlas' token editor: ATM keeps what you chose there when you save the token again, and the studio does not report it as a change made in Atlas. On Atlas 0.25 and earlier nothing changes.
+
+### Known limits
+
+- ATM's studio shows a token flat and has no switch for 3D: that switch is in Atlas' token editor. Whether anything is drawn in 3D at all is set in Atlas' Graphics Settings.
+- A moving token, and a token without a frame and backdrop, is saved as one picture and starts flat.
+
 ## 0.2.0 - 2026-12-31
 
 ### New features

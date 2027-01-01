@@ -200,7 +200,7 @@ describe('a token saved as an Atlas look', () => {
       const baked = await plugin.store.saveToken(recipe, await bytesOf(blue, 'image/webp'), 'webp');
       await plugin.openStudio({ recipe: { ...recipe, ...baked } });
       const studio = document.querySelector<HTMLElement>('.atm-studio')!;
-      await vi.waitFor(() => expect(studio.textContent).toContain('Saved as an Atlas look: its ring, color, backdrop and art can be changed in Atlas too.'));
+      await vi.waitFor(() => expect(studio.textContent).toContain('Saved as an Atlas look: its ring, color, backdrop and art, and from Atlas 0.26 whether it is drawn in 3D, can be changed in Atlas too.'));
       [...studio.querySelectorAll<HTMLElement>('.atm-studio__step')].find((step) => step.textContent!.includes('Finish'))!.click();
       [...studio.querySelectorAll<HTMLElement>('.atm-studio__foot button')].find((button) => button.textContent!.includes('Save token'))!.click();
       await vi.waitFor(() => expect(notices).toContain(`ATM: "${name}" is updated.`));
@@ -255,7 +255,8 @@ describe('a token saved as an Atlas look', () => {
 
     // Saved without a look again, as on an older Atlas: the picture alone, without Atlas' ring
     const plain = await plugin.store.saveToken({ ...recipe, ...again }, await bytesOf(blue, 'image/webp'), 'webp');
-    expect(lookOf(vault, plain)).toEqual({ ring: null });
+    // What the token had of 3D stays with it
+    expect(lookOf(vault, plain)).toEqual({ ring: null, depth: true });
     expect(looksOf(vault)).toEqual([]);
   });
 
